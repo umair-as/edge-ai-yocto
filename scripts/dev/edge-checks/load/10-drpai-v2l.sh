@@ -80,10 +80,14 @@ chk_load_drpai() {
     load_stop
     load_med=$(printf '%s\n' "${out_load}" | latency_field median)
     load_p95=$(printf '%s\n' "${out_load}" | latency_field p95)
-    [ -n "${load_med}" ] && drpai_witness loaded "${out_load}"
+    if [ -z "${load_med}" ]; then
+        fail "loaded run produced no latency: $(printf '%s\n' "${out_load}" | grep -m1 -iE 'error|fail|denied|cannot' || printf '%s\n' "${out_load}" | tail -1)"
+        return
+    fi
+    drpai_witness loaded "${out_load}"
 
     info "idle   median ${idle_med} ms  p95 ${idle_p95} ms"
-    info "loaded median ${load_med:-?} ms  p95 ${load_p95:-?} ms"
+    info "loaded median ${load_med} ms  p95 ${load_p95} ms"
     load_idle_note "${idle_med}" "${idle_p95}"
     if [ -n "${EDGE_LOAD_DRPAI_IDLE_MAX_MS:-}" ]; then
         if num_gt "${idle_med}" "${EDGE_LOAD_DRPAI_IDLE_MAX_MS}"; then

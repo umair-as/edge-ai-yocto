@@ -27,8 +27,18 @@ dx_values() {
         k == l { split($2, a, " "); print a[1] }'
 }
 
-# dx_aer_errors: PCIe AER error reports in the kernel log so far.
-dx_aer_errors() { sudo -n dmesg 2>/dev/null | grep -cE 'AER:.*(Uncorrect|Correct)ed error'; }
+# aer_count: PCIe AER error reports in a kernel log on stdin: the
+# "AER: ... error" summary lines (Correctable, Uncorrectable (Non-Fatal),
+# Uncorrectable (Fatal)) and the "PCIe Bus Error:" detail lines.
+aer_count() { grep -cE 'AER: .*[Ee]rror|PCIe Bus Error' || true; }
+
+# dx_aer_errors: AER error reports in the kernel log so far; empty when the
+# log cannot be read (dmesg_restrict without sudo -n).
+dx_aer_errors() {
+    local log
+    log=$(sudo -n dmesg 2>/dev/null) || return 0
+    printf '%s\n' "${log}" | aer_count
+}
 
 # dxm1_run <cpu>: run_model as edge-ctr from / (edge-ctr cannot enter the
 # caller's home); the env reaches dxrtd's socket as the Quadlet does.
@@ -110,7 +120,9 @@ chk_load_dxm1() {
     info "NPU processing time ratio $(ratio "${DX_NPU%% *}" "${idle_npu%% *}")x (card-side compute; the rest is host and PCIe)"
 
     aer1=$(dx_aer_errors)
-    if [ "${aer1:-0}" -eq "${aer0:-0}" ]; then
+    if [ -z "${aer0}" ] || [ -z "${aer1}" ]; then
+        warn "PCIe AER not checked: kernel log not readable (sudo -n dmesg)"
+    elif [ "${aer1}" -eq "${aer0}" ]; then
         pass "no PCIe AER errors during the runs"
     else
         fail "PCIe AER errors during the runs: +$((aer1 - aer0)) (dmesg | grep AER)"

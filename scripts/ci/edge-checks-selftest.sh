@@ -275,6 +275,16 @@ Run model target mode : Single Mode
     eq "dx_values Latency" "$(printf '%s\n' "$dx" | dx_values Latency | tr '\n' ' ')" "8.751 8.747 "
     eq "dx_values NPU" "$(printf '%s\n' "$dx" | dx_values 'NPU Processing Time' | tr '\n' ' ')" "5.619 5.621 "
     eq "dx_values ignores other keys" "$(printf '%s\n' "$dx" | dx_values Run | wc -l)" 0
+    # Kernel AER report lines (drivers/pci/pcie/aer.c) plus boot noise.
+    aer='pcieport 0001:00:00.0: AER: enabled with IRQ 40
+pcieport 0001:00:00.0: AER: Correctable error message received from 0001:01:00.0
+pcieport 0001:00:00.0: AER: Uncorrectable (Non-Fatal) error message received from 0001:01:00.0
+pcieport 0001:00:00.0: AER: Uncorrectable (Fatal) error message received from 0001:01:00.0
+dx_dma 0001:01:00.0: PCIe Bus Error: severity=Uncorrectable (Fatal), type=Inaccessible, (Unregistered Agent ID)
+dx_dma 0001:01:00.0: AER: Corrected error received: 0001:01:00.0'
+    eq "aer_count all severities" "$(printf '%s\n' "$aer" | aer_count)" 5
+    eq "aer_count boot line only" "$(printf '%s\n' "$aer" | head -1 | aer_count)" 0
+    eq "aer_count empty log" "$(printf '' | aer_count)" 0
     block_end
 )
 

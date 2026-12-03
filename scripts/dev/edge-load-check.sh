@@ -425,7 +425,9 @@ load_start() {
         </dev/null >/dev/null 2>&1 &
     EDGE_LOAD_PID=$!
     trap load_stop EXIT
-    trap 'load_stop; exit 130' INT TERM
+    trap 'load_stop; exit 130' INT
+    trap 'load_stop; exit 143' TERM
+    trap 'load_stop; exit 129' HUP
     # stress-ng spends its first second allocating and forking workers.
     sleep 3
 }
@@ -542,10 +544,14 @@ chk_load_drpai() {
     load_stop
     load_med=$(printf '%s\n' "${out_load}" | latency_field median)
     load_p95=$(printf '%s\n' "${out_load}" | latency_field p95)
-    [ -n "${load_med}" ] && drpai_witness loaded "${out_load}"
+    if [ -z "${load_med}" ]; then
+        fail "loaded run produced no latency: $(printf '%s\n' "${out_load}" | grep -m1 -iE 'error|fail|denied|cannot' || printf '%s\n' "${out_load}" | tail -1)"
+        return
+    fi
+    drpai_witness loaded "${out_load}"
 
     info "idle   median ${idle_med} ms  p95 ${idle_p95} ms"
-    info "loaded median ${load_med:-?} ms  p95 ${load_p95:-?} ms"
+    info "loaded median ${load_med} ms  p95 ${load_p95} ms"
     load_idle_note "${idle_med}" "${idle_p95}"
     if [ -n "${EDGE_LOAD_DRPAI_IDLE_MAX_MS:-}" ]; then
         if num_gt "${idle_med}" "${EDGE_LOAD_DRPAI_IDLE_MAX_MS}"; then
@@ -596,8 +602,18 @@ dx_values() {
         k == l { split($2, a, " "); print a[1] }'
 }
 
-# dx_aer_errors: PCIe AER error reports in the kernel log so far.
-dx_aer_errors() { sudo -n dmesg 2>/dev/null | grep -cE 'AER:.*(Uncorrect|Correct)ed error'; }
+# aer_count: PCIe AER error reports in a kernel log on stdin: the
+# "AER: ... error" summary lines (Correctable, Uncorrectable (Non-Fatal),
+# Uncorrectable (Fatal)) and the "PCIe Bus Error:" detail lines.
+aer_count() { grep -cE 'AER: .*[Ee]rror|PCIe Bus Error' || true; }
+
+# dx_aer_errors: AER error reports in the kernel log so far; empty when the
+# log cannot be read (dmesg_restrict without sudo -n).
+dx_aer_errors() {
+    local log
+    log=$(sudo -n dmesg 2>/dev/null) || return 0
+    printf '%s\n' "${log}" | aer_count
+}
 
 # dxm1_run <cpu>: run_model as edge-ctr from / (edge-ctr cannot enter the
 # caller's home); the env reaches dxrtd's socket as the Quadlet does.
@@ -679,7 +695,9 @@ chk_load_dxm1() {
     info "NPU processing time ratio $(ratio "${DX_NPU%% *}" "${idle_npu%% *}")x (card-side compute; the rest is host and PCIe)"
 
     aer1=$(dx_aer_errors)
-    if [ "${aer1:-0}" -eq "${aer0:-0}" ]; then
+    if [ -z "${aer0}" ] || [ -z "${aer1}" ]; then
+        warn "PCIe AER not checked: kernel log not readable (sudo -n dmesg)"
+    elif [ "${aer1}" -eq "${aer0}" ]; then
         pass "no PCIe AER errors during the runs"
     else
         fail "PCIe AER errors during the runs: +$((aer1 - aer0)) (dmesg | grep AER)"

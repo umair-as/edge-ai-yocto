@@ -85,7 +85,9 @@ load_start() {
         </dev/null >/dev/null 2>&1 &
     EDGE_LOAD_PID=$!
     trap load_stop EXIT
-    trap 'load_stop; exit 130' INT TERM
+    trap 'load_stop; exit 130' INT
+    trap 'load_stop; exit 143' TERM
+    trap 'load_stop; exit 129' HUP
     # stress-ng spends its first second allocating and forking workers.
     sleep 3
 }
