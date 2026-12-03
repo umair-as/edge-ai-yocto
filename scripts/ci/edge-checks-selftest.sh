@@ -213,9 +213,74 @@ t.noprobe	SKIP	no probe for capability 'unprobed'"
     block_end
 )
 
+# --- load suite parsers ----------------------------------------------------------
+
+(
+    pass=0 fail=0
+    . "$EC/lib.sh"
+    . "$EC/load/00-load-lib.sh"
+    # drpai-runner output as captured on an RZ/V2L, current and older formats.
+    run='=== resnet18_onnx ===
+  load: 2410.1 ms   warmup: 5   iters: 1000
+  Run() latency ms:  min 28.33  median 40.00  mean 41.31  p95 57.77  stddev 7.68
+  mac_nmlint IRQ: before=207 after=1212 delta=1005 over 1005 runs (1.00/run) -- NPU confirmed'
+    old='  Run() latency ms:  min 187.21  median 187.78  mean 201.80  p95 329.80  stddev 43.01
+  mac_nmlint IRQ: before=10 after=65 delta=55'
+    eq "latency_field median" "$(printf '%s\n' "$run" | latency_field median)" 40.00
+    eq "latency_field p95" "$(printf '%s\n' "$run" | latency_field p95)" 57.77
+    eq "latency_field min" "$(printf '%s\n' "$old" | latency_field min)" 187.21
+    eq "latency_field no line" "$(printf 'load: 1.0 ms\n' | latency_field median)" ""
+    eq "irq_delta" "$(printf '%s\n' "$run" | irq_delta)" 1005
+    eq "irq_delta older format" "$(printf '%s\n' "$old" | irq_delta)" 55
+    eq "irq_delta absent" "$(printf 'no witness\n' | irq_delta)" ""
+    eq "ratio" "$(ratio 40.00 24.90)" 1.61
+    eq "ratio empty operand" "$(ratio "" 24.90)" ""
+    eq "ratio zero denominator" "$(ratio 40 0)" ""
+    if num_gt 2.01 2.00; then ok; else bad "num_gt 2.01 > 2.00"; fi
+    if num_gt 1.61 2.00; then bad "num_gt 1.61 > 2.00"; else ok; fi
+    eq "cpu split 1" "$(load_cpu_split 1)" ""
+    eq "cpu split 2" "$(load_cpu_split 2)" "0 1"
+    eq "cpu split 4" "$(load_cpu_split 4)" "0-2 3"
+    cat > "$T/interrupts" <<'EOF'
+           CPU0       CPU1
+ 11:     123456     654321     GICv3  27 Level     arch_timer
+ 86:          0          0     GICv3 473 Level     drpa errint
+ 87:       2222          5     GICv3 474 Level     drpa mac_nmlint
+ 88:          3          1     GICv3 475 Level     drpa mac_errint
+IPI0:      1000       2000       Rescheduling interrupts
+EOF
+    eq "irq_count" "$(irq_count 'drpa mac_nmlint' "$T/interrupts")" 2227
+    eq "irq_count zero" "$(irq_count 'drpa errint' "$T/interrupts")" 0
+    eq "irq_count matches whole words (not mac_errint)" "$(irq_count 'errint' "$T/interrupts")" 0
+    eq "irq_count mac_errint" "$(irq_count 'drpa mac_errint' "$T/interrupts")" 4
+    eq "irq_count absent" "$(irq_count 'drpa nmlint' "$T/interrupts")" ""
+    printf '%s\n' '           CPU0       CPU1       CPU2       CPU3' \
+        '152:          0          0          0        415  MIP-MSI-PCI-MSI-0001:01:00.0   0 Edge      dx-dma_0' > "$T/interrupts4"
+    eq "irq_count MSI line, 4 CPUs" "$(irq_count dx-dma_0 "$T/interrupts4")" 415
+    eq "num_stats" "$(printf '%s\n' 5 1 4 2 3 | num_stats)" "3 5 5"
+    eq "num_stats even count" "$(seq 1 20 | num_stats)" "10 19 20"
+    eq "num_stats empty" "$(printf '' | num_stats)" ""
+    # run_model --single -v output as captured on an RPi 5 with a DX-M1.
+    . "$EC/load/20-dxm1.sh"
+    dx='modelFile: /data/dxm1/model/model.dxnn
+Run model target mode : Single Mode
+* Benchmark Result (single input)
+  - NPU Processing Time  : 5.619 ms          (Actual NPU core computation time for a single request)
+  - Latency              : 8.751 ms          (End-to-end time per request including data transfer and overheads)
+  - FPS                  : 112.10            (Overall user-observed inference throughput (inputs/second), reflecting perceived speed)
+* Benchmark Result (single input)
+  - NPU Processing Time  : 5.621 ms          (Actual NPU core computation time for a single request)
+  - Latency              : 8.747 ms          (End-to-end time per request including data transfer and overheads)
+  - FPS                  : 112.17            (Overall user-observed inference throughput (inputs/second), reflecting perceived speed)'
+    eq "dx_values Latency" "$(printf '%s\n' "$dx" | dx_values Latency | tr '\n' ' ')" "8.751 8.747 "
+    eq "dx_values NPU" "$(printf '%s\n' "$dx" | dx_values 'NPU Processing Time' | tr '\n' ' ')" "5.619 5.621 "
+    eq "dx_values ignores other keys" "$(printf '%s\n' "$dx" | dx_values Run | wc -l)" 0
+    block_end
+)
+
 # --- invocation forms of the generated scripts --------------------------------
 
-for s in edge-smoke-test.sh edge-verity-check.sh; do
+for s in edge-smoke-test.sh edge-verity-check.sh edge-load-check.sh; do
     f=$ROOT/scripts/dev/$s
     a=$(bash "$f" --list); ra=$?
     b=$(bash -s -- --list < "$f"); rb=$?
@@ -239,6 +304,6 @@ for s in edge-smoke-test.sh edge-verity-check.sh; do
 done
 
 while read -r p f; do pass=$((pass + p)); fail=$((fail + f)); done < "$T/counts"
-[ "$(wc -l < "$T/counts")" -eq 4 ] || bad "a test block did not finish"
+[ "$(wc -l < "$T/counts")" -eq 5 ] || bad "a test block did not finish"
 echo "edge-checks selftest: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

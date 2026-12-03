@@ -93,6 +93,9 @@ network namespace via a bind-mounted socket and a shared host PID
 namespace — see [`integration-notes.md`](integration-notes.md) for the
 mechanism.
 
+End-to-end latency under CPU-side memory load, against the card's own NPU
+processing time: [accel-load-check.md](../dev/accel-load-check.md).
+
 ## Status
 
 Proven on hardware: enumeration, MSI, driver probe, device node policy,
