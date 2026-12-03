@@ -153,6 +153,13 @@ CPU"); only the on-hardware profile answers it ("and do they dominate"). A
 large-kernel, high-resolution stem conv is the gen-1 V2L fallback risk. Never
 trust a latency estimate for a new model without this profile.
 
+## Latency under memory load
+
+`scripts/dev/edge-load-check.sh` runs `drpai-runner` idle and again while
+stress-ng loads memory bandwidth on the other core, and reports the ratio of
+the two medians. Method, settings and measured results:
+[accel-load-check.md](../dev/accel-load-check.md).
+
 ## Known limitations (current runner)
 
 - **The input is not bound — confirmed on hardware.** The runtime reports

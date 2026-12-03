@@ -2,15 +2,16 @@
 # Assembles each on-device check suite into one self-contained script, so a
 # board runs it as a file or as `bash -s` on stdin:
 #   <suite>/header.sh + lib.sh + <suite>/[0-9]*.sh (in name order) + entry point
-# Suites: smoke -> scripts/dev/edge-smoke-test.sh, verity -> scripts/dev/edge-verity-check.sh.
+# Suites: smoke -> scripts/dev/edge-smoke-test.sh, verity -> scripts/dev/edge-verity-check.sh,
+# load -> scripts/dev/edge-load-check.sh.
 #
-#   scripts/dev/edge-checks/build.sh            regenerate both scripts
+#   scripts/dev/edge-checks/build.sh            regenerate all three scripts
 #   scripts/dev/edge-checks/build.sh --check    exit 1 if a generated script is stale
 set -euo pipefail
 
 D=$(cd "$(dirname "$0")" && pwd)
 OUT=$(dirname "$D")
-SUITES="smoke:edge-smoke-test.sh verity:edge-verity-check.sh"
+SUITES="smoke:edge-smoke-test.sh verity:edge-verity-check.sh load:edge-load-check.sh"
 
 # body <file>: the file without its leading shellcheck shell= directive.
 body() { sed '1{/^# shellcheck shell=bash/d}' "$1"; }
