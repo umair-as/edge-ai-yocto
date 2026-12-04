@@ -1,6 +1,6 @@
 ---
 name: pr-ready
-description: "Take a finished branch to an open PR: hardware-validation gate, make check (and make ci when parsing can break), diff and commit-message hygiene, an independent review by a different-model subagent, then a short PR body with the RESULT line. Operator-invoked only."
+description: "Take a finished branch to an open PR: hardware-validation gate, make check and targeted preflight evidence, diff and commit-message hygiene, an independent review by a different-model subagent, then a short PR body with the RESULT line. Operator-invoked only."
 disable-model-invocation: true
 metadata:
   argument-hint: "[branch]"
@@ -24,9 +24,11 @@ them.
 
 3. **Gates.**
    - `make check`: keep the final `RESULT:` line verbatim.
-   - `make ci` on the build host when the change can break parsing or a build
-     (recipes, kas, classes, distro or machine conf). Coordinate first; it
-     parses in a worktree.
+   - For recipes, kas, classes, distro or machine conf: verify recorded targeted
+     preflight evidence for the affected board and current inputs. If missing,
+     run `make preflight BOARD=<board> PREFLIGHT_ARGS=--bitbake` after any running
+     build finishes. Reuse valid evidence; do not repeat an already validated
+     build as local CI. The legacy `make ci` command is retired.
 
 4. **Hygiene** over `git diff origin/main...HEAD` and
    `git log origin/main..HEAD`:

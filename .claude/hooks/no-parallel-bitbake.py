@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """PreToolUse hook (Bash): refuse to start a bitbake/kas/make build or parse
 while one is already running on this host.
 
@@ -6,6 +10,7 @@ The constraint is host resources, not directory locks, so a parse for another
 board is refused as well. Reads the hook JSON on stdin; prints a deny decision
 when it blocks. Any internal error lets the command through.
 """
+
 import json
 import re
 import shlex
@@ -13,13 +18,37 @@ import subprocess
 import sys
 
 # Makefile targets that end up running bitbake; keep in step with the Makefile.
-MAKE_BUILD_TARGETS = {"base", "dev", "prod", "bundle", "parse", "layers", "shell", "ci",
-                      "kernel-config-export", "kernel-hardening-check", "kernel-hash",
-                      "bootchain-bundle", "bootloader-package"}
+MAKE_BUILD_TARGETS = {
+    "base",
+    "dev",
+    "prod",
+    "bundle",
+    "parse",
+    "layers",
+    "shell",
+    "kernel-config-export",
+    "kernel-hardening-check",
+    "kernel-hash",
+    "bootchain-bundle",
+    "bootloader-package",
+}
 KAS_BUILD_SUBCOMMANDS = {"build", "shell"}
 # Words that only wrap the real command.
-WRAPPERS = {"nice", "ionice", "nohup", "time", "exec", "setsid", "env", "stdbuf",
-            "chrt", "taskset", "systemd-inhibit", "sudo", "command"}
+WRAPPERS = {
+    "nice",
+    "ionice",
+    "nohup",
+    "time",
+    "exec",
+    "setsid",
+    "env",
+    "stdbuf",
+    "chrt",
+    "taskset",
+    "systemd-inhibit",
+    "sudo",
+    "command",
+}
 SEPARATORS = {";", "&", "&&", "|", "||", "(", ")", "|&", ";;"}
 RUNNING = r"bin/(bitbake|bitbake-server|kas|kas-container)( |$)"
 
@@ -50,13 +79,17 @@ def starts_build(command, depth=0):
         return False
     for seg in segments(command.replace("\n", " ; ")):
         # Drop VAR=value prefixes, wrapper words and their options.
-        while seg and (re.match(r"^\w+=", seg[0]) or seg[0] in WRAPPERS
-                       or seg[0].startswith("-") or seg[0].isdigit()):
+        while seg and (
+            re.match(r"^\w+=", seg[0])
+            or seg[0] in WRAPPERS
+            or seg[0].startswith("-")
+            or seg[0].isdigit()
+        ):
             seg = seg[1:]
         if not seg:
             continue
         word, args = seg[0].rsplit("/", 1)[-1], seg[1:]
-        if word.startswith("bitbake") or word == "local-check.sh":
+        if word.startswith("bitbake"):
             return True
         if word in ("kas", "kas-container") and KAS_BUILD_SUBCOMMANDS & set(args):
             return True
@@ -65,26 +98,33 @@ def starts_build(command, depth=0):
         # make preflight PREFLIGHT_ARGS=--bitbake, or preflight.py --bitbake.
         if word.startswith("python") and args and args[0].endswith("preflight.py"):
             word, args = "preflight.py", args[1:]
-        if (word == "preflight.py" or (word == "make" and "preflight" in args)) \
-                and any("--bitbake" in a for a in args):
+        if (word == "preflight.py" or (word == "make" and "preflight" in args)) and any(
+            "--bitbake" in a for a in args
+        ):
             return True
         # scripts/agent-build/agent-build.py start <topic> -- <make targets>,
         # run directly or through python3.
         if word.startswith("python") and args and args[0].endswith("agent-build.py"):
             word, args = "agent-build.py", args[1:]
-        if word == "agent-build.py" and "start" in args and MAKE_BUILD_TARGETS & set(args):
+        if (
+            word == "agent-build.py"
+            and "start" in args
+            and MAKE_BUILD_TARGETS & set(args)
+        ):
             return True
         if word in ("bash", "sh") and "-c" in args:
-            rest = args[args.index("-c") + 1:]
+            rest = args[args.index("-c") + 1 :]
             if rest and starts_build(rest[0], depth + 1):
                 return True
     return False
 
 
 def running_builds():
-    out = subprocess.run(["pgrep", "-af", RUNNING], capture_output=True, text=True).stdout
+    out = subprocess.run(
+        ["pgrep", "-af", RUNNING], check=False, capture_output=True, text=True
+    ).stdout
     # Ignore shell wrappers that merely mention a path in their eval string.
-    return [l for l in out.splitlines() if not re.match(r"\d+ \S*sh -c ", l)]
+    return [line for line in out.splitlines() if not re.match(r"\d+ \S*sh -c ", line)]
 
 
 def main():
@@ -94,20 +134,30 @@ def main():
     running = running_builds()
     if not running:
         return
-    listing = "; ".join(l[:120] for l in running[:3])
-    print(json.dumps({"hookSpecificOutput": {
-        "hookEventName": "PreToolUse",
-        "permissionDecision": "deny",
-        "permissionDecisionReason": (
-            "A bitbake/kas build is already running on this host (" + listing + "). "
-            "Only one bitbake/kas/make build or parse may run at a time, even for a "
-            "different board. Wait for it to finish (watch its log or pane), then retry. "
-            "Do not work around this; if the user wants a parallel run they will start it themselves."
-        )}}))
+    listing = "; ".join(line[:120] for line in running[:3])
+    print(
+        json.dumps(
+            {
+                "hookSpecificOutput": {
+                    "hookEventName": "PreToolUse",
+                    "permissionDecision": "deny",
+                    "permissionDecisionReason": (
+                        "A bitbake/kas build is already running on this host ("
+                        + listing
+                        + "). "
+                        "Only one bitbake/kas/make build or parse may run at a time, even for a "
+                        "different board. Wait for it to finish (watch its log or pane), then retry. "
+                        "Do not work around this; if the user wants a parallel run they will start it themselves."
+                    ),
+                }
+            }
+        )
+    )
 
 
 if __name__ == "__main__":
+    # A hook failure must not block the tool call it inspects.
     try:
         main()
-    except Exception:
+    except Exception:  # noqa: BLE001, S110
         pass

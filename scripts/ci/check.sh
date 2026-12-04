@@ -50,7 +50,11 @@ slow() {
 
 run_shellcheck() {
     { git ls-files '*.sh'; git grep -lI -E '^#!.*(ba)?sh( |$)' -- ':!*.patch'; } \
-        | sort -u | xargs shellcheck -S warning
+        | sort -u | while IFS= read -r path; do
+            if [ -f "$path" ]; then
+                printf '%s\0' "$path"
+            fi
+        done | xargs -0 -r shellcheck -S warning
 }
 
 # LINT_RANGE scopes the commit-trailer invariants to this branch.

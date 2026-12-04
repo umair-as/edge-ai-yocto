@@ -30,12 +30,13 @@ The prod tier is the one under claim: the dev tier adds debug fragments
   kernel must carry (module signature enforcement, dm-verity, the LSM stack)
   are asserted independently by `do_edge_kernel_policy_assert`; a baseline
   entry cannot waive them.
-- **`khc` stage of the Yocto check** (`make ci CI_ARGS=--khc`,
-  [docs/dev/ci.md](../../dev/ci.md)): re-derives the
-  `.config` on the build host, runs the gate, and fails if the snapshot here
-  differs from the build. Snapshot freshness and hardening policy are
-  different checks: an unrelated config change stales the snapshot without
-  violating policy.
+- **Local pre-build validation.** `make kernel-hardening-check BOARD=<board>`
+  re-derives the prod `.config` and runs the gate with the host's
+  `kernel-hardening-checker` on `PATH`. Targeted BitBake preflight invokes this
+  check for kernel policy, fragments and baselines
+  ([docs/dev/ci.md](../../dev/ci.md)). Snapshot comparison is separate:
+  `diff -u docs/security/kernel-config/<board>-prod.config build/khc/<board>-prod.config`.
+  An unrelated config change can stale the snapshot without violating policy.
 
 ## Refreshing after a kernel config change
 

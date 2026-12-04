@@ -20,10 +20,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 HOOK_NAME = "no-parallel-bitbake.py"
-# Recipe text that ends in bitbake: the kas_run macro, an interactive kas
-# shell, and the CI script behind `make ci`. `kas lock` and `kas
+# Recipe text that ends in bitbake: the kas_run macro and an interactive kas
+# shell. `kas lock` and `kas
 # for-all-repos` only resolve and visit the layer repositories.
-BITBAKE_RECIPE = re.compile(r"\$\(call kas_run,|\$\(KAS\) shell\b|local-check\.sh")
+BITBAKE_RECIPE = re.compile(r"\$\(call kas_run,|\$\(KAS\) shell\b")
 RULE = re.compile(r"^([A-Za-z0-9_.-]+)\s*:(?!=)([^#\n]*)")
 
 
@@ -98,14 +98,13 @@ def selftest():
         "img: VAR = 1\n"
         "gate: img ## depends on a bitbake target\n\tgate.py\n"
         "sh:\n\tP=1 $(KAS) shell $(STACK)\n"
-        "ci:\n\tscripts/ci/local-check.sh\n"
         "lock:\n\t$(KAS) lock $(STACK)\n"
         "help: ## list\n\t@grep kas_run Makefile\n"
     )
     defined, running = makefile_targets(sample)
-    assert running == {"img", "gate", "sh", "ci"}, running
-    assert defined == {"img", "gate", "sh", "ci", "lock", "help"}, defined
-    good = {"img", "gate", "sh", "ci"}
+    assert running == {"img", "gate", "sh"}, running
+    assert defined == {"img", "gate", "sh", "lock", "help"}, defined
+    good = {"img", "gate", "sh"}
     assert check(sample, good, good) == []
     assert check(sample, good | {"not-defined-here"}, good | {"not-defined-here"}) == []
     assert (
