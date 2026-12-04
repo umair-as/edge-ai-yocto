@@ -1,4 +1,4 @@
-# Local validation and CI
+# Local validation
 
 Local validation checks the changed inputs before a pull request and tests
 runtime changes on the affected boards. The GitHub workflow publishes release
@@ -17,18 +17,17 @@ trailer and leak check at commit time.
 
 ## `make check`
 
-`scripts/ci/check.sh`, against `origin/main` (`CHECK_BASE=` to change it):
+`scripts/check/check.sh`, against `origin/main` (`CHECK_BASE=` to change it):
 
-- repository invariants (`scripts/ci/repo-lint.sh`): wrynose override syntax,
-  `Upstream-Status` on every patch, no agent paths, host home paths or key
-  material in shipped files, no tracked archives or prebuilt objects, relative
-  doc links resolve, required recipe header fields (SUMMARY of at most 80
-  characters, DESCRIPTION of at most 3 lines, HOMEPAGE, SECTION, LICENSE,
-  LIC_FILES_CHKSUM except for CLOSED, image and bundle recipes, no BUGTRACKER
-  pointing at this repository), and every new commit message passing
-  `scripts/hooks/check-commit-trailers.sh`: no AI `Co-Authored-By:`, no
-  `scratch/` or `/home/<user>/` paths
-- the private-key guard over all tracked files
+- repository invariants (`scripts/check/repo-lint.sh`): wrynose override syntax
+  (BitBake's parser accepts `RDEPENDS_${PN}` as a plain variable),
+  `Upstream-Status` on every patch, including recipes that exempt
+  `patch-status` and boards not being built, no agent paths, host
+  home paths or key material in shipped files, no tracked archives or prebuilt
+  objects, relative doc links resolve, required recipe header fields (SUMMARY
+  of at most 80 characters, DESCRIPTION of at most 3 lines, HOMEPAGE, SECTION,
+  LICENSE, LIC_FILES_CHKSUM except for CLOSED, image and bundle recipes, no
+  BUGTRACKER pointing at this repository)
 - shellcheck at warning level on every shell script
 - the ModelPack unit tests, the systemd-boot RAUC backend selftest, the
   commit trailer check and preflight mapping selftests, and the on-device
@@ -42,16 +41,19 @@ trailer and leak check at commit time.
   the agent evidence helper tests (pytest), only when the tool or its tests
   changed (tens of seconds each; `CHECK_ALL=1` forces them)
 
+Commit messages and staged private keys are not rechecked here: the
+commit-msg and pre-commit hooks (`make hooks`) refuse them at commit time.
+
 ## `make preflight`
 
-`scripts/ci/preflight.py` maps the changed paths (everything since the merge base
+`scripts/check/preflight.py` maps the changed paths (everything since the merge base
 with `origin/main`: commits, uncommitted and untracked files;
 or `--base REF`, or `--paths`) to the cheapest check that exercises them, for
 one board:
 
 ```bash
 make preflight PREFLIGHT_ARGS=--plan BOARD=rzv2l   # print the plan only
-make preflight BOARD=rzv2l                         # host tier: scripts/ci/check.sh
+make preflight BOARD=rzv2l                         # host tier: scripts/check/check.sh
 make preflight BOARD=rzv2l PREFLIGHT_ARGS=--bitbake
 ```
 

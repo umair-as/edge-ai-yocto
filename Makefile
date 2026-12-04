@@ -180,10 +180,10 @@ parse: | $(KAS_DIRS) ## bitbake -p (parse-only check; EDGE_PROFILE=, LAYOUT= app
 	$(call kas_run,EDGE_PROFILE=$(EDGE_PROFILE),bitbake -p)
 
 preflight: ## cheapest checks for the changed paths (PREFLIGHT_ARGS=--plan|--bitbake|--base REF)
-	python3 scripts/ci/preflight.py --board $(BOARD) $(PREFLIGHT_ARGS)
+	python3 scripts/check/preflight.py --board $(BOARD) $(PREFLIGHT_ARGS)
 
-check: ## pre-PR gate: repo invariants, shellcheck, host selftests (no kas; scripts/ci/check.sh)
-	scripts/ci/check.sh
+check: ## pre-PR gate: repo invariants, shellcheck, host selftests (no kas; scripts/check/check.sh)
+	scripts/check/check.sh
 
 KHC_PROFILE ?= prod
 KHC_OUT     ?= $(CURDIR)/build/khc/$(BOARD)-$(KHC_PROFILE).config
@@ -197,7 +197,7 @@ endif
 
 kernel-config-export: | $(KAS_DIRS) ## expanded kernel .config (configure only) -> build/khc/<board>-prod.config
 	$(require_module_key)
-	$(call kas_run,EDGE_PROFILE=$(KHC_PROFILE),$(CURDIR)/scripts/ci/kernel-config-export.sh $(KHC_OUT))
+	$(call kas_run,EDGE_PROFILE=$(KHC_PROFILE),$(CURDIR)/scripts/check/kernel-config-export.sh $(KHC_OUT))
 
 kernel-hardening-check: kernel-config-export ## KSPP gate on the exported .config
 	$(KHC_DIR)/khc-gate.py --config $(KHC_OUT) --baseline $(KHC_DIR)/$(BOARD)-$(KHC_PROFILE).baseline.json \

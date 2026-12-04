@@ -37,7 +37,7 @@ make dev | prod           # dev / hardened-prod image tiers
 make bundle               # RAUC .raucb for OTA install
 make parse                # bitbake -p (parse-only sanity — cheapest validation)
 make preflight            # cheapest checks for the changed paths before a build;
-                          #   PREFLIGHT_ARGS=--bitbake runs targeted tasks (docs/dev/ci.md)
+                          #   PREFLIGHT_ARGS=--bitbake runs targeted tasks (docs/dev/validation.md)
 make check                # pre-PR gate: repo invariants, shellcheck, host selftests (no kas)
 make kernel-hardening-check  # export the prod kernel .config (configure only) and run
                           #   the KSPP gate on it (docs/security/kernel-config/)
@@ -129,8 +129,8 @@ AGENTS.md                              # this file
 CLAUDE.md                              # Claude-Code-specific extras
 Makefile                               # build wrapper around kas
 kas/                                   # KAS composition
-.github/workflows/                     # release notes on tag push (docs/dev/ci.md)
-scripts/ci/                            # check.sh + repo-lint.sh (`make check`),
+.github/workflows/                     # release notes on tag push (docs/dev/validation.md)
+scripts/check/                         # check.sh + repo-lint.sh (`make check`),
                                        #   preflight.py (`make preflight`), kernel-config-export.sh
 scripts/agent-build/                   # build launcher: make in a logged tmux session
                                        #   (docs/dev/agent-builds.md)
@@ -233,8 +233,7 @@ make hooks     # run once after cloning; idempotent
 - **commit-msg stage** — Conventional Commit subject, per §"Commit
   style" above, and `scripts/hooks/check-commit-trailers.sh`: no AI
   `Co-Authored-By:`, no `scratch/` or `/home/<user>/` paths in the
-  message (§"AI attribution"). `make check` runs the same check over
-  the branch's commits.
+  message (§"AI attribution").
 
 pre-commit installs into `.git/hooks`, which is per-clone and untracked:
 a fresh clone has **both gates silently disabled** until `make hooks`
@@ -379,7 +378,7 @@ Reuse recorded checks for unchanged inputs; do not repeat an already validated
 build as local CI. Runtime changes still need board validation. The legacy
 `make ci` command and its worktree/status script are retired; do not invoke or
 recreate them. Independent CI belongs off the bench; local validation commands
-are described in [docs/dev/ci.md](docs/dev/ci.md).
+are described in [docs/dev/validation.md](docs/dev/validation.md).
 
 Branch naming: `<scope>/<topic>` for single-scope work (scope from the
 §"Commit style" set, e.g. `bsp/init/persistence-refactor`), or
@@ -410,7 +409,7 @@ deferred until the first release needs them.
 | Layer compatibility: what `yocto-check-layer` checks and where the layers deliberately deviate | `docs/dev/layer-compatibility.md` |
 | Vulnerability handling — reachability ladder, fix choice, release gate | `docs/security/VULN-HANDLING.md`, ADR-0013 |
 | Security docs — SBOM/CVE triage, SELinux, U-Boot hardening, kernel-config gate, vuln mgmt | `docs/security/README.md` (index) |
-| Local validation — `make check`, targeted preflight, release notes workflow | `docs/dev/ci.md` |
+| Local validation — `make check`, targeted preflight, release notes workflow | `docs/dev/validation.md` |
 | Launching and watching long builds (agent-build launcher) | `docs/dev/agent-builds.md` |
 | Evidence trail, session pickup/pause, correcting agent mistakes | `docs/dev/agent-workflow.md` |
 | OTA updates + rollback testing | `docs/dev/ota-updates.md`, `docs/dev/ota-rollback-test-plan.md` |

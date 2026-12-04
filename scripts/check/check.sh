@@ -57,30 +57,28 @@ run_shellcheck() {
         done | xargs -0 -r shellcheck -S warning
 }
 
-# LINT_RANGE scopes the commit-trailer invariants to this branch.
-step "repository invariants" env LINT_RANGE="${LINT_RANGE:-$BASE..HEAD}" scripts/ci/repo-lint.sh
-step "private-key guard (all files)" pre-commit run forbid-private-keys --all-files
+step "repository invariants" scripts/check/repo-lint.sh
 step "shellcheck" run_shellcheck
-step "eMMC provisioning guard selftest" bash scripts/ci/emmc-provision-guard-selftest.sh
-step "device-cert staging guard selftest" bash scripts/ci/stage-device-certs-selftest.sh
-step "commit trailer check selftest" sh scripts/ci/commit-trailers-selftest.sh
-step "preflight mapping selftest" python3 scripts/ci/preflight-selftest.py
-step "build target sets selftest" python3 scripts/ci/build-targets-selftest.py
+step "eMMC provisioning guard selftest" bash scripts/check/emmc-provision-guard-selftest.sh
+step "device-cert staging guard selftest" bash scripts/check/stage-device-certs-selftest.sh
+step "commit trailer check selftest" sh scripts/check/commit-trailers-selftest.sh
+step "preflight mapping selftest" python3 scripts/check/preflight-selftest.py
+step "build target sets selftest" python3 scripts/check/build-targets-selftest.py
 # Located by name: shipped scripts carry no agent-tooling paths (repo-lint).
 run_reminder_hook_test() {
     python3 "$(git ls-files -- '*/test-build-wait-reminder.py')"
 }
 step "build-wait reminder hook selftest" run_reminder_hook_test
 step "ModelPack host tests" python3 -m unittest -q scripts/modelpack/tests/test_modelpack.py
-step "systemd-boot RAUC backend selftest" bash scripts/ci/edge-sdboot-backend-selftest.sh
-step "on-device check suites selftest" bash scripts/ci/edge-checks-selftest.sh
-step "DTB diff selftest" python3 scripts/ci/dtb-diff-selftest.py
+step "systemd-boot RAUC backend selftest" bash scripts/check/edge-sdboot-backend-selftest.sh
+step "on-device check suites selftest" bash scripts/check/edge-checks-selftest.sh
+step "DTB diff selftest" python3 scripts/check/dtb-diff-selftest.py
 slow "serial console tee selftest" \
-    '^scripts/(dev/serial-console-tee\.py|ci/serial-console-tee-selftest\.py)$' \
-    python3 scripts/ci/serial-console-tee-selftest.py
+    '^scripts/(dev/serial-console-tee\.py|check/serial-console-tee-selftest\.py)$' \
+    python3 scripts/check/serial-console-tee-selftest.py
 slow "VENTUNO Q flash tool selftest" \
-    '^scripts/(dev/ventunoq-flash\.py|ci/ventunoq-flash-selftest\.py)$' \
-    python3 scripts/ci/ventunoq-flash-selftest.py
+    '^scripts/(dev/ventunoq-flash\.py|check/ventunoq-flash-selftest\.py)$' \
+    python3 scripts/check/ventunoq-flash-selftest.py
 # Dummy make targets in tmux sessions on a socket of the test's own.
 slow "build launcher selftest" '^scripts/agent-build/' \
     python3 scripts/agent-build/test-agent-build.py

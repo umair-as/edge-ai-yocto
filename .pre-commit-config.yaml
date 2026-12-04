@@ -11,8 +11,7 @@
 #                     input. Changelog quality is only as good as commit
 #                     hygiene. Also refuse an AI Co-Authored-By trailer and
 #                     local working paths
-#                     (AGENTS.md "AI attribution"); `make check` runs the
-#                     same checker over the branch's commits.
+#                     (AGENTS.md "AI attribution").
 #
 # Two of these are commit-MSG hooks, so a plain `pre-commit install` is not
 # enough — it would leave the key guard active and the subject check off.

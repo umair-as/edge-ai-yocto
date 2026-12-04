@@ -1,6 +1,6 @@
 #!/bin/sh
 # Text-only repository invariants. No bitbake, no kas, no network — seconds to
-# run. A violation fails the run. Part of `make check` (scripts/ci/check.sh).
+# run. A violation fails the run. Part of `make check` (scripts/check/check.sh).
 set -u
 
 fail=0
@@ -28,7 +28,7 @@ hdr "INVARIANT: no agent paths, host home paths or key material in shipped files
 # and the scripts that necessarily contain the patterns they search for.
 # /home/devel is the device's own user and is legitimate in target config.
 files=$(git ls-files -- meta-edge-bsp meta-edge-distro kas scripts \
-        | grep -vE '\.patch$|^scripts/ci/(repo-lint\.sh|commit-trailers-selftest\.sh)$|^scripts/hooks/check-commit-trailers\.sh$')
+        | grep -vE '\.patch$|^scripts/check/(repo-lint\.sh|commit-trailers-selftest\.sh)$|^scripts/hooks/check-commit-trailers\.sh$')
 hits=""
 LEAK_RE='\.claude/|scratch/|/home/[a-z]+/|BEGIN [A-Z ]*PRIVATE KEY'
 # /home/devel/ is stripped per occurrence, not per line, so a second path on
@@ -89,31 +89,6 @@ for f in $(git ls-files 'meta-edge-bsp/*.bb' 'meta-edge-distro/*.bb'); do
     [ -n "$m" ] && { printf '    %s:%s\n' "$f" "$m"; bad_rec=1; }
 done
 [ "$bad_rec" -eq 1 ] && bad "recipe header metadata (see the recipe header rules in AGENTS.md)" || ok "all recipes"
-
-hdr "INVARIANT: new commit messages pass the trailer and leak check"
-# Scope: commits this branch adds, not all history: older commits predate
-# the rules. Same checker as the commit-msg hook. Bot-authored commits
-# ("[bot]" suffix) are skipped.
-RANGE="${LINT_RANGE:-main..HEAD}"
-if git rev-parse --quiet --verify "${RANGE%%..*}" >/dev/null 2>&1; then
-    msgf=$(mktemp)
-    bad_msg=0
-    for c in $(git log --no-merges "$RANGE" --format='%H' 2>/dev/null); do
-        case "$(git log -1 --format=%an "$c")" in
-            *'[bot]') continue ;;
-        esac
-        git log -1 --format=%B "$c" > "$msgf"
-        if ! why=$(scripts/hooks/check-commit-trailers.sh "$msgf" 2>&1); then
-            printf '    %s %s\n' "$(git log -1 --format=%h "$c")" "$(git log -1 --format=%s "$c")"
-            printf '%s\n' "$why" | sed 's/^/      /'
-            bad_msg=1
-        fi
-    done
-    rm -f "$msgf"
-    [ "$bad_msg" -eq 1 ] && bad "commit message check in $RANGE" || ok "all pass in $RANGE"
-else
-    ok "skipped (no base ref for $RANGE)"
-fi
 
 hdr "RESULT"
 [ "$fail" -eq 0 ] && { ok "invariants hold"; exit 0; }

@@ -282,6 +282,6 @@ of captured logs (`fixtures/`), the tree id in a temporary repository, and a
 result written as the pane dies. It does not simulate termination of a whole
 agent harness or host session. `make check` runs it when the launcher changed.
 
-`scripts/ci/build-targets-selftest.py`, part of `make check`, fails when the
+`scripts/check/build-targets-selftest.py`, part of `make check`, fails when the
 Makefile's bitbake-running targets, the launcher's `BUILD_TARGETS` and the
 parallel-build hook's `MAKE_BUILD_TARGETS` differ.

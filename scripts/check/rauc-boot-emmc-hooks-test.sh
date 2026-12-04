@@ -4,11 +4,11 @@
 # C-level regression test for slot hooks on RAUC's boot-emmc handler. Builds the
 # RAUC source in a temp dir twice, stock and with the layer's backport of the
 # upstream fix (rauc a75bbb2b; RAUC_PATCH=<file> tests another patch), adds
-# scripts/ci/rauc-boot-emmc-hooks/boot_emmc_hooks.c as a glib test linked
+# scripts/check/rauc-boot-emmc-hooks/boot_emmc_hooks.c as a glib test linked
 # against librauc, and runs RAUC's real handler with emmc_shim.so standing in
 # for the eMMC (EXT_CSD ioctls, BLKGETSIZE64, force_ro sysfs).
 #
-#   scripts/ci/rauc-boot-emmc-hooks-test.sh <rauc-1.15.2.tar.xz | rauc git dir>
+#   scripts/check/rauc-boot-emmc-hooks-test.sh <rauc-1.15.2.tar.xz | rauc git dir>
 #
 # A git dir is read with `git archive v1.15.2` (nothing in it changes). Expected:
 # stock fails the hook cases (the bug), patched passes all. Needs meson, ninja,
@@ -19,7 +19,7 @@ set -u
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 SRC="${1:-}"
 PATCH="${RAUC_PATCH:-$ROOT/meta-edge-bsp/recipes-core/rauc/files/0001-src-update_handler-fix-assertion-slot-name-failed-er.patch}"
-TDIR="$ROOT/scripts/ci/rauc-boot-emmc-hooks"
+TDIR="$ROOT/scripts/check/rauc-boot-emmc-hooks"
 [ -n "$SRC" ] || { sed -n '12,13p' "$0" | sed 's/^# //'; exit 2; }
 [ -f "$PATCH" ] || { echo "missing $PATCH" >&2; exit 2; }
 for t in meson ninja cc; do command -v "$t" >/dev/null || { echo "missing tool: $t" >&2; exit 2; }; done

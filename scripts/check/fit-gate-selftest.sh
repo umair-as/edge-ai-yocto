@@ -7,7 +7,7 @@
 # algo, untrusted key name, two keys without required-mode, and unsigned,
 # foreign-signed, under-covered and tampered FITs.
 #
-#   scripts/ci/fit-gate-selftest.sh [--checker <fit_check_sign>]
+#   scripts/check/fit-gate-selftest.sh [--checker <fit_check_sign>]
 #
 # The checker defaults to the build's patched native fit_check_sign.
 # Needs openssl, mkimage, dtc, fdtput, fdtget. Exit 0 when every case matches.

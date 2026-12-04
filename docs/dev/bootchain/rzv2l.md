@@ -158,12 +158,12 @@ recovery below.
 
 ### Testing
 
-- `scripts/ci/rzv2l-bootchain-selftest.sh` runs the handler, slot hook, authorize tool
+- `scripts/check/rzv2l-bootchain-selftest.sh` runs the handler, slot hook, authorize tool
   and composer against bundles built and signed with the build's native RAUC, on a
   file-backed eMMC and a replay of RAUC's install order: authorization, mixed bundles,
   hook and handler declarations, image, variant, pin, board state, anchor and
   read-back cases.
-- `scripts/ci/rauc-boot-emmc-hooks-test.sh <rauc source>` builds RAUC 1.15.2 stock and
+- `scripts/check/rauc-boot-emmc-hooks-test.sh <rauc source>` builds RAUC 1.15.2 stock and
   patched and runs its boot-emmc handler with a real hook and with the guard slot hook
   (LD_PRELOAD stand-in for the eMMC ioctls and sysfs). Stock fails the hooked cases;
   patched passes all, including "post-install fails → no EXT_CSD switch" and

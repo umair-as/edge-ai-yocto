@@ -10,7 +10,7 @@ metadata:
 
 Run the steps in order and stop at the first one that fails. Report what each
 step showed. The rules live in AGENTS.md ("Branch strategy", "Commit style",
-"Validating behaviour changes") and `docs/dev/ci.md`; this skill only orders
+"Validating behaviour changes") and `docs/dev/validation.md`; this skill only orders
 them.
 
 1. **Hardware gate.** If the change affects runtime behaviour on a board
@@ -34,8 +34,9 @@ them.
    `git log origin/main..HEAD`:
    - no `scratch/` or other gitignored paths, no absolute `/home/` paths, no
      board IPs or host names, no sibling or private project names. Check the
-     diff, the commit messages and the PR body. `make check` covers commit
-     messages and `scripts/`/recipes, but not `docs/`.
+     diff, the commit messages and the PR body. The commit-msg hook covers
+     commit messages and `make check` covers `scripts/` and recipes, but
+     neither covers `docs/` or the PR body.
    - every commit: Conventional Commit subject, no `Assisted-by:`, no AI
      `Co-Authored-By:`; the PR body has no generated-with footer.
    - behaviour changes: the commit body says what was run and what it showed,

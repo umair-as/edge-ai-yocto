@@ -9,7 +9,7 @@ stopped, `stop` exits cleanly, `send` without a serve is refused. A scripted fak
 not interruptible), uboot (reply capture, destructive refusal, hwpart names), ip,
 offset/--since, status. Exit 0 when every case passes.
 
-  scripts/ci/serial-console-tee-selftest.py
+  scripts/check/serial-console-tee-selftest.py
 """
 import atexit, os, pty, shutil, subprocess, sys, tempfile, threading, time
 

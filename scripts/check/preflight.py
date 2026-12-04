@@ -6,7 +6,7 @@ Run before an image build. A broken patch or kernel fragment caught here costs
 minutes; caught by the image build it costs the whole build.
 
 Two tiers:
-  host     scripts/ci/check.sh (repo invariants, shellcheck, host selftests).
+  host     scripts/check/check.sh (repo invariants, shellcheck, host selftests).
            No BitBake. Always run unless --no-host.
   bitbake  one targeted task per affected area for --board: do_patch on the
            touched recipes, kernel do_configure, the KSPP gate, or a parse.
@@ -25,7 +25,7 @@ Changed paths default to everything since the merge base with origin/main
 (else main): the branch's commits, uncommitted changes and untracked files.
 --base REF compares against REF instead; --paths takes a list.
 
-  scripts/ci/preflight.py [--plan] [--bitbake] [--board B] [--allow-cold]
+  scripts/check/preflight.py [--plan] [--bitbake] [--board B] [--allow-cold]
                           [--no-host] [--base REF | --paths P ...]
 
 Exit status: 0 the selected checks passed (or --plan), 1 a check failed,
@@ -588,7 +588,9 @@ def main(argv=None):
     ap.add_argument(
         "--allow-cold", action="store_true", help="run without kas/local.yml"
     )
-    ap.add_argument("--no-host", action="store_true", help="skip scripts/ci/check.sh")
+    ap.add_argument(
+        "--no-host", action="store_true", help="skip scripts/check/check.sh"
+    )
     ap.add_argument(
         "--exclude-recipe",
         action="append",
@@ -613,8 +615,8 @@ def main(argv=None):
 
     failed = []
     if not args.no_host:
-        print("\n== host: scripts/ci/check.sh", flush=True)
-        if run(["scripts/ci/check.sh"]) != 0:
+        print("\n== host: scripts/check/check.sh", flush=True)
+        if run(["scripts/check/check.sh"]) != 0:
             failed.append("host")
 
     checks = plan.bitbake_checks()

@@ -34,7 +34,7 @@ The prod tier is the one under claim: the dev tier adds debug fragments
   re-derives the prod `.config` and runs the gate with the host's
   `kernel-hardening-checker` on `PATH`. Targeted BitBake preflight invokes this
   check for kernel policy, fragments and baselines
-  ([docs/dev/ci.md](../../dev/ci.md)). Snapshot comparison is separate:
+  ([docs/dev/validation.md](../../dev/validation.md)). Snapshot comparison is separate:
   `diff -u docs/security/kernel-config/<board>-prod.config build/khc/<board>-prod.config`.
   An unrelated config change can stale the snapshot without violating policy.
 

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Host self-test for scripts/ci/preflight.py: path classification against the
+"""Host self-test for scripts/check/preflight.py: path classification against the
 real layer tree, board coverage (dynamic layers, board includes, kas chains,
 shared files/ directories, flag-gated fragments, COMPATIBLE_MACHINE), and the
 bitbake-tier refusals (held locks, missing kas/local.yml). Runs no BitBake.
 
-  scripts/ci/preflight-selftest.py
+  scripts/check/preflight-selftest.py
 """
 
 import fcntl
@@ -208,7 +208,9 @@ class BoardsAndKas(unittest.TestCase):
                 self.assertEqual(uncovered(p), [path])
 
     def test_docs_and_scripts_need_no_bitbake_and_are_not_unmapped(self):
-        p = plan(["docs/dev/ci.md", "README.md", "scripts/dev/serial-console-tee.py"])
+        p = plan(
+            ["docs/dev/validation.md", "README.md", "scripts/dev/serial-console-tee.py"]
+        )
         self.assertEqual(names(p), [])
         self.assertEqual(p.unmapped, [])
 
