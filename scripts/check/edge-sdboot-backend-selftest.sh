@@ -8,7 +8,7 @@
 # highest strverscmp first. Each scenario also checks that nothing but the
 # named files changed.
 #
-#   scripts/ci/edge-sdboot-backend-selftest.sh
+#   scripts/check/edge-sdboot-backend-selftest.sh
 set -uo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)

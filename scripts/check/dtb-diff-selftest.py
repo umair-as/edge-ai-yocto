@@ -6,7 +6,7 @@ Builds small FDTs in memory (no dtc needed) and checks the parser, effective
 status inheritance, the accept list, UKI .dtb extraction and the
 identical-input refusal.
 
-  scripts/ci/dtb-diff-selftest.py
+  scripts/check/dtb-diff-selftest.py
 """
 
 import contextlib

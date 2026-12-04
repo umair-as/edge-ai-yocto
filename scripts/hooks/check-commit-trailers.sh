@@ -6,7 +6,7 @@
 #
 # Refuses: a Co-Authored-By line naming an AI tool; a local working path
 # (scratch/, a /home/<user>/ path; /home/devel/ is the device's own user).
-# Used by the commit-msg git hook and, per commit, by scripts/ci/repo-lint.sh.
+# Used by the commit-msg git hook.
 set -u
 
 msg=${1:?usage: check-commit-trailers.sh <message-file>}

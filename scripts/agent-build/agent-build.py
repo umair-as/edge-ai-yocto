@@ -70,7 +70,6 @@ BUILD_TARGETS = {
     "parse",
     "layers",
     "shell",
-    "ci",
     "kernel-config-export",
     "kernel-hardening-check",
     "kernel-hash",

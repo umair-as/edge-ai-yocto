@@ -26,7 +26,7 @@ apply to other agents.
 - `prebuild-gate` — when to run `make preflight` before an image or bundle
   build and how to read it (host tier, BitBake tier, uncovered paths).
 - `pr-ready` — operator-invoked (`/pr-ready`): hardware gate, `make check`
-  / `make ci`, diff and commit hygiene, independent review, PR body.
+  / targeted preflight, diff and commit hygiene, independent review, PR body.
 - `agent-evidence` — shared decision trail, session pickup and explicit pause;
   durable records and long reports stay in the ignored scratch directory
   (`docs/dev/agent-workflow.md`).

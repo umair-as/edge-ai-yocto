@@ -13,7 +13,7 @@
 # (img_to_boot_emmc_handler / copy_img_to_emmc_bootpart) and src/install.c
 # (pre-install handler before any slot write). Nothing here touches a device.
 #
-#   scripts/ci/rzv2l-bootchain-selftest.sh
+#   scripts/check/rzv2l-bootchain-selftest.sh
 #
 # Needs a build that produced rauc-native, squashfs-tools-native and the
 # RZ/V2L BL2/FIP (bl2_bp_mmc-*_pmic.bin, fip-*_pmic.bin). Exit 0 when every

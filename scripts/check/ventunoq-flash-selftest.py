@@ -11,7 +11,7 @@ variable store holds boot variables are refused; a retained set flashes with
 tells the set's build from another one and from a hung verity root.
 No device is touched. Exit 0 when every case passes.
 
-  scripts/ci/ventunoq-flash-selftest.py
+  scripts/check/ventunoq-flash-selftest.py
 """
 import atexit, json, os, shutil, struct, subprocess, sys, tempfile, uuid, zlib
 

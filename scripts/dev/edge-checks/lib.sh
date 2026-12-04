@@ -58,7 +58,7 @@ fail()    { printf "  ${C_RED}FAIL${C_RESET}  %s\n" "$*"; FAIL_COUNT=$((FAIL_COU
 warn()    { printf "  ${C_YELLOW}WARN${C_RESET}  %s\n" "$*"; WARN_COUNT=$((WARN_COUNT+1)); edge_record WARN "$*"; }
 info()    { printf "  ${C_DIM}%s${C_RESET}\n" "$*"; }
 
-# ---------------- parsers (pure; covered by scripts/ci/edge-checks-selftest.sh) ----------------
+# ---------------- parsers (pure; covered by scripts/check/edge-checks-selftest.sh) ----------------
 
 # buildinfo_get <key> [file]: value of KEY= in /etc/buildinfo, empty if absent.
 buildinfo_get() {

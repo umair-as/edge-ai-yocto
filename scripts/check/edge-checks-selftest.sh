@@ -4,7 +4,7 @@
 # fixtures, and the three invocation forms (file, `bash -s` on stdin, sourced)
 # work. No root, no board.
 #
-#   scripts/ci/edge-checks-selftest.sh
+#   scripts/check/edge-checks-selftest.sh
 # Settings such as EDGE_KCONFIG are read by the sourced suite functions.
 # shellcheck disable=SC2034
 set -uo pipefail

@@ -18,7 +18,7 @@ to run it and how to read the result.
 1. **Plan, then host tier.** No BitBake, does not touch `build/`:
    ```bash
    make preflight PREFLIGHT_ARGS=--plan BOARD=<board>   # what would run, what is not covered
-   make preflight BOARD=<board>                         # scripts/ci/check.sh (~10 s)
+   make preflight BOARD=<board>                         # scripts/check/check.sh (~10 s)
    ```
    Use the board the build is for. Paths that board's run does not exercise
    (another board's layer or include, a flag-only kas fragment or kernel
@@ -62,8 +62,8 @@ to run it and how to read the result.
 
 ## Extending
 
-A new path class gets a rule in `classify()` in `scripts/ci/preflight.py` and a
-case in `scripts/ci/preflight-selftest.py`. A new `dynamic-layers/<collection>`
+A new path class gets a rule in `classify()` in `scripts/check/preflight.py` and a
+case in `scripts/check/preflight-selftest.py`. A new `dynamic-layers/<collection>`
 needs a `COLLECTION_BOARDS` entry; the selftest fails until it has one. Host
-selftests belong in `scripts/ci/check.sh`, which preflight runs as its host
+selftests belong in `scripts/check/check.sh`, which preflight runs as its host
 tier. Keep one mapping.
