@@ -26,7 +26,8 @@ apply to other agents.
 - `prebuild-gate` — when to run `make preflight` before an image or bundle
   build and how to read it (host tier, BitBake tier, uncovered paths).
 - `pr-ready` — operator-invoked (`/pr-ready`): hardware gate, `make check`
-  / targeted preflight, diff and commit hygiene, independent review, PR body.
+  / targeted preflight, diff and commit hygiene, a purpose-first review
+  against the evidence, PR body.
 - `agent-evidence` — shared decision trail, session pickup and explicit pause;
   durable records and long reports stay in the ignored scratch directory
   (`docs/dev/agent-workflow.md`).
@@ -55,8 +56,8 @@ background wait above, not the watcher, carries completion.
 
 `.claude/agents/yocto-rules-reviewer.md` is a read-only subagent (Sonnet)
 that reviews a recipe/patch/kas diff against `.claude/rules/` and reports
-only rule violations with file:line. `pr-ready` uses it; run it directly
-before committing a recipe or patch change.
+only rule violations with file:line. Run it before committing a recipe or
+patch change.
 
 Where a skill and `.claude/rules/` ever disagree, **the rules win** —
 they are repo-specific and wrynose-current.
