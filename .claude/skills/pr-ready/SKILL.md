@@ -1,6 +1,6 @@
 ---
 name: pr-ready
-description: "Take a finished branch to an open PR: hardware-validation gate, make check (and targeted preflight when parsing can break), diff and commit-message hygiene, an independent review by a different-model subagent, then a short PR body with the RESULT line. Operator-invoked only."
+description: "Take a finished branch to an open PR: hardware-validation gate, make check (and targeted preflight for changes since the last passing build), diff and commit-message hygiene, a purpose-first review by a different model against the evidence, then a short PR body with the RESULT line. Operator-invoked only."
 disable-model-invocation: true
 metadata:
   argument-hint: "[branch]"
@@ -26,7 +26,11 @@ them.
    - `make check`: keep the final `RESULT:` line verbatim.
    - `make preflight BOARD=<board> PREFLIGHT_ARGS=--bitbake` when the change
      can break parsing or a build (recipes, kas, classes, distro or machine
-     conf). One build per host: coordinate first.
+     conf). After a passing build of the same board and composition, pass
+     `--base <commit>` with the build's source commit from its agent-build
+     `run.json`: preflight then selects checks only for paths changed since
+     that build, and none when no build input changed. A dev build does not
+     cover the prod kernel gate. One build per host: coordinate first.
 
 4. **Hygiene** over `git diff origin/main...HEAD` and
    `git log origin/main..HEAD`:
@@ -41,11 +45,16 @@ them.
    - docs follow `.claude/rules/docs-style.md`: no progress-log prose, no
      volatile counts.
 
-5. **Independent review.** Spawn the `yocto-rules-reviewer` agent on the
-   branch diff for recipe, patch, kas and comment rules, and a general review
-   on a model different from the one that wrote the change. Give the reviewers
-   the diff, not your conclusions. Fix what they confirm, and re-run step 3 if
-   anything changed. Record the verdict for the PR comment.
+5. **Independent review** on a model different from the one that wrote the
+   change. Give it the diff, the commit messages and the evidence files the
+   commit bodies' checks rest on (the task's evidence trail), not your
+   conclusions. A claim in a commit body that the evidence does not support
+   counts as a finding. The review answers first: what problem does the
+   change solve, does the diff solve it, and what behaviour or coverage does
+   it remove, and is that intended? Correctness comes after. Fix what it
+   confirms; re-run `make check` if anything changed, and the preflight only
+   if a fix touched build inputs. Record the verdict in the task's evidence
+   trail, not in a PR comment.
 
 6. **PR.** Ask the operator before pushing. Body: what changed and why in a
    few lines, how it was validated, a **Workflow** section, and the `RESULT:`
@@ -57,8 +66,7 @@ them.
    - **Learn:** the mistake, finding or decision this change comes from.
    - **Guard:** the deterministic check added or changed, and the proof it
      rejects the bad case (fails on the old code) and accepts a good one.
-   - **Review:** reviewer model(s), rounds, and the verdict, with a link to the
-     PR comment that records it.
+   - **Review:** reviewer model(s), rounds, and the verdict in one line.
    - **Score:** what was measured against a baseline (differential run, eval
      scenario), or "not scored".
 
