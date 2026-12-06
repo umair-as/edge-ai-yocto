@@ -16,6 +16,10 @@ header:
     # DEEPX DX-M1: the vendor layer, its wrynose patches and the accelerator
     # selection.
     - kas/accel/dxm1.yml
+    # TPM2 userspace for the SLB9672 module on RP1 SPI0 CS1. The kernel side
+    # (SPI controller, TPM node, tpm_tis_spi) is in linux-edge-mainline; this
+    # adds the TSS and systemd's TPM2 support.
+    - kas/tpm.yml
 
 machine: raspberrypi5
 

@@ -99,6 +99,9 @@ EDGE_FIT_PUBKEY_DTB ?= "bcm2712-rpi-5-b.dtb"
 # reaches the firmware over /dev/vcio from the VCIO backport in
 # linux-edge-mainline; vcgencmd also reads bootloader state for rpi-eeprom-update.
 EDGE_MACHINE_EXTRA_INSTALL ?= "linux-firmware-rpidistro-bcm43455 bluez-firmware-rpidistro-bcm4345c0-hcd wireless-regdb-static edge-io-udev raspi-utils raspi-gpio"
+# TPM2 command-line tools (tpm2-tools, tpm-ops) for bench inspection; the
+# TSS itself comes with systemd's tpm2 support (kas/tpm.yml).
+EDGE_MACHINE_DEV_INSTALL = "tpm2-tools tpm-ops"
 # EEPROM and FAT boot-file updaters, installed with BOOTLOADER_UPDATE=1.
 EDGE_MACHINE_BOOTLOADER_UPDATE_INSTALL = "rpi-eeprom edge-rpi-eeprom edge-rpi-bootfiles-update"
 

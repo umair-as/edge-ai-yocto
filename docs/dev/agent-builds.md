@@ -16,7 +16,7 @@ python3 scripts/agent-build/agent-build.py start rzv2l-bundle -- bundle BOARD=rz
 ```
 
 The first argument is a topic for the run id; everything after `--` is passed to
-`make`: targets and `VAR=value` settings (`BOARD=`, `ACCEL=`, `TPM=1`,
+`make`: targets and `VAR=value` settings (`BOARD=`, `ACCEL=`, `JTAG=1`,
 `SBOM_CVE=1`, …), never options. `scripts/env.sh` supplies the host cache
 settings. The launcher forwards only `PATH`, `HOME`, user, locale and temp
 settings, `KAS_WORK_DIR` and `KAS_REPO_REF_DIR`; build settings are make

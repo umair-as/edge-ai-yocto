@@ -182,6 +182,11 @@ class BoardsAndKas(unittest.TestCase):
         )
         self.assertEqual(p.recipes, {"dx-driver"})
 
+    def test_tpm2_recipe_is_raspberrypi5_only(self):
+        path = "meta-edge-bsp/dynamic-layers/tpm2/recipes-security/tpm-ops/tpm-ops_0.3.0.bb"
+        self.assertEqual(plan([path], board="raspberrypi5").recipes, {"tpm-ops"})
+        self.assertEqual(uncovered(plan([path], board="rzv2l")), [path])
+
     def test_board_include_of_another_machine_is_not_covered(self):
         inc = "meta-edge-bsp/conf/machine/include/edge-board-{}.inc"
         self.assertEqual(names(plan([inc.format("smarc-rzv2l")])), ["parse"])

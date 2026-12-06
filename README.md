@@ -53,7 +53,7 @@ sudo bmaptool copy \
 
 `make` sets up the kas environment automatically — no manual shell sourcing needed.
 Use `make shell` for an interactive kas shell; `make help` lists all targets and
-capability flags (`TPM=1`, `SBOM_TUNE=1`, …).
+capability flags (`SBOM_TUNE=1`, `JTAG=1`, …).
 
 ---
 
