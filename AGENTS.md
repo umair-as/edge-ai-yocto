@@ -39,8 +39,6 @@ make parse                # bitbake -p (parse-only sanity — cheapest validatio
 make preflight            # cheapest checks for the changed paths before a build;
                           #   PREFLIGHT_ARGS=--bitbake runs targeted tasks (docs/dev/ci.md)
 make check                # pre-PR gate: repo invariants, shellcheck, host selftests (no kas)
-make ci                   # parse-check the committed origin/main in a worktree and
-                          #   post GitHub commit statuses (docs/dev/ci.md)
 make kernel-hardening-check  # export the prod kernel .config (configure only) and run
                           #   the KSPP gate on it (docs/security/kernel-config/)
 make layers               # bitbake-layers show-layers
@@ -132,8 +130,8 @@ CLAUDE.md                              # Claude-Code-specific extras
 Makefile                               # build wrapper around kas
 kas/                                   # KAS composition
 .github/workflows/                     # release notes on tag push (docs/dev/ci.md)
-scripts/ci/                            # check.sh + repo-lint.sh (`make check`), local-check.sh (`make ci`),
-                                       #   preflight.py (`make preflight`), kernel-config-export.sh
+scripts/ci/                            # check.sh + repo-lint.sh (`make check`), preflight.py
+                                       #   (`make preflight`), kernel-config-export.sh
 scripts/agent-build/                   # build launcher: make in a logged tmux session
                                        #   (docs/dev/agent-builds.md)
 docs/
@@ -375,8 +373,9 @@ merged via PR — the PR is the review gate.
 
 **Before opening a PR, run `make check`** and paste its final `RESULT:` line into
 the PR body. A failing check is fixed before the PR opens, not after. Changes that
-can break parsing or a build also get `make ci` on the build host
-([docs/dev/ci.md](docs/dev/ci.md)).
+can break parsing or a build also get the affected board's targeted BitBake
+preflight (`make preflight BOARD=<board> PREFLIGHT_ARGS=--bitbake`,
+[docs/dev/ci.md](docs/dev/ci.md)).
 
 Branch naming: `<scope>/<topic>` for single-scope work (scope from the
 §"Commit style" set, e.g. `bsp/init/persistence-refactor`), or
@@ -407,7 +406,7 @@ deferred until the first release needs them.
 | Layer compatibility: what `yocto-check-layer` checks and where the layers deliberately deviate | `docs/dev/layer-compatibility.md` |
 | Vulnerability handling — reachability ladder, fix choice, release gate | `docs/security/VULN-HANDLING.md`, ADR-0013 |
 | Security docs — SBOM/CVE triage, SELinux, U-Boot hardening, kernel-config gate, vuln mgmt | `docs/security/README.md` (index) |
-| CI — `make check` before every PR, `make ci` on the build host, release notes | `docs/dev/ci.md` |
+| Local validation — `make check` before every PR, targeted preflight, release notes | `docs/dev/ci.md` |
 | Launching and watching long builds (agent-build launcher) | `docs/dev/agent-builds.md` |
 | Evidence trail, session pickup/pause, correcting agent mistakes | `docs/dev/agent-workflow.md` |
 | OTA updates + rollback testing | `docs/dev/ota-updates.md`, `docs/dev/ota-rollback-test-plan.md` |

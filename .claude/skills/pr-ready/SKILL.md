@@ -1,6 +1,6 @@
 ---
 name: pr-ready
-description: "Take a finished branch to an open PR: hardware-validation gate, make check (and make ci when parsing can break), diff and commit-message hygiene, an independent review by a different-model subagent, then a short PR body with the RESULT line. Operator-invoked only."
+description: "Take a finished branch to an open PR: hardware-validation gate, make check (and targeted preflight when parsing can break), diff and commit-message hygiene, an independent review by a different-model subagent, then a short PR body with the RESULT line. Operator-invoked only."
 disable-model-invocation: true
 metadata:
   argument-hint: "[branch]"
@@ -24,9 +24,9 @@ them.
 
 3. **Gates.**
    - `make check`: keep the final `RESULT:` line verbatim.
-   - `make ci` on the build host when the change can break parsing or a build
-     (recipes, kas, classes, distro or machine conf). Coordinate first; it
-     parses in a worktree.
+   - `make preflight BOARD=<board> PREFLIGHT_ARGS=--bitbake` when the change
+     can break parsing or a build (recipes, kas, classes, distro or machine
+     conf). One build per host: coordinate first.
 
 4. **Hygiene** over `git diff origin/main...HEAD` and
    `git log origin/main..HEAD`:
