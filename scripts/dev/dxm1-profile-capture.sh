@@ -152,17 +152,16 @@ snapshot() {
 }
 measure() {
     local label=$1 rc
+    local -a cmd=(perf stat --no-big-num -o "$label.stat"
+        -e 'task-clock,cycles,instructions,context-switches,page-faults' --
+        taskset -c "$run_cpu" timeout "$run_timeout" dxrun -m "$model" --single
+        --npu 1 --devices 0 --loops "$requests" --warmup-runs "$warmup" --verbose)
     event "${label}_started" "$requests"
     snapshot "$label.before"
-    printf '%q ' perf stat --no-big-num -o "$label.stat" -e task-clock,cycles,instructions,context-switches,page-faults -- \
-        taskset -c "$run_cpu" timeout "$run_timeout" dxrun -m "$model" --single \
-        --npu 1 --devices 0 --loops "$requests" --warmup-runs "$warmup" --verbose > "$label.command"
+    printf '%q ' "${cmd[@]}" > "$label.command"
     printf '\n' >> "$label.command"
     set +e
-    perf stat --no-big-num -o "$label.stat" \
-        -e task-clock,cycles,instructions,context-switches,page-faults -- \
-        taskset -c "$run_cpu" timeout "$run_timeout" dxrun -m "$model" --single \
-        --npu 1 --devices 0 --loops "$requests" --warmup-runs "$warmup" --verbose > "$label.log" 2>&1
+    "${cmd[@]}" > "$label.log" 2>&1
     rc=$?
     set -e
     printf '%s\n' "$rc" > "$label.exit"

@@ -7,6 +7,7 @@
 import importlib.util
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -262,6 +263,35 @@ def test_capture_shell_quoting_and_perf_output_option(
         )
         (capture / f"{label}.command").write_text(record.stdout)
     assert summary.report(capture)["status"] == "complete"
+
+
+def test_real_measure_records_the_executed_command(capture: Path):
+    script = SCRIPT.with_name("dxm1-profile-capture.sh").read_text()
+    function = re.search(r"^measure\(\) \{\n.*?^\}", script, re.M | re.S)
+    assert function is not None
+    (capture / "timings.fixture").write_text((capture / "idle.log").read_text())
+    shell = r"""
+set -euo pipefail
+model=/data/model.dxnn run_cpu=3 run_timeout=45 requests=2 warmup=1
+event() { :; }
+snapshot() { :; }
+perf() {
+    printf '%s\0' perf "$@" > "$label.executed-argv"
+    cat timings.fixture
+}
+"""
+    subprocess.run(
+        ["bash", "-c", shell + function[0] + "\nmeasure idle\nmeasure contention\n"],
+        cwd=capture,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    for label in ("idle", "contention"):
+        executed = (capture / f"{label}.executed-argv").read_text().split("\0")[:-1]
+        assert shlex.split((capture / f"{label}.command").read_text()) == executed
+    result = summary.report(capture)
+    assert result["status"] == "complete", result["issues"]
 
 
 @pytest.mark.parametrize("value", ["", "2-0", "0-", "0,,2"])
