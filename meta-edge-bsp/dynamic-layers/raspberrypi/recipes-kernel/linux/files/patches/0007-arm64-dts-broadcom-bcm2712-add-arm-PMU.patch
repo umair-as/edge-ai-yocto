@@ -1,0 +1,43 @@
+From 84b593c040a13fcb3e8b9048b6e04013544819a8 Mon Sep 17 00:00:00 2001
+From: Peter Robinson <pbrobinson@gmail.com>
+Date: Sun, 2 Aug 2026 15:50:52 +0100
+Subject: [PATCH] arm64: dts: broadcom: bcm2712: add arm PMU
+
+The bcm2712 SoC in the Raspberry Pi 5 has a standard
+arm performance management unit that aligns with the
+Cortex-A76 cores that are in the SoC so add the details
+in so it can be used.
+
+Signed-off-by: Peter Robinson <pbrobinson@gmail.com>
+Cc: Florian Fainelli <florian.fainelli@broadcom.com>
+Cc: Dave Stevenson <dave.stevenson@raspberrypi.com>
+Tested-by: Andrea della Porta <andrea.porta@suse.com>
+Reviewed-by: Andrea della Porta <andrea.porta@suse.com>
+Link: https://lore.kernel.org/r/20260802145109.728793-2-pbrobinson@gmail.com
+Signed-off-by: Florian Fainelli <florian.fainelli@broadcom.com>
+
+Upstream-Status: Backport [v7.4-rc1, commit 84b593c040a13fcb3e8b9048b6e04013544819a8]
+---
+ arch/arm64/boot/dts/broadcom/bcm2712.dtsi | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/broadcom/bcm2712.dtsi b/arch/arm64/boot/dts/broadcom/bcm2712.dtsi
+index a2c71a4355bffa..f48304047cd013 100644
+--- a/arch/arm64/boot/dts/broadcom/bcm2712.dtsi
++++ b/arch/arm64/boot/dts/broadcom/bcm2712.dtsi
+@@ -10,6 +10,15 @@
+ 
+ 	interrupt-parent = <&gicv2>;
+ 
++	arm-pmu {
++		compatible = "arm,cortex-a76-pmu";
++		interrupts = <GIC_SPI 16 IRQ_TYPE_LEVEL_HIGH>,
++			<GIC_SPI 17 IRQ_TYPE_LEVEL_HIGH>,
++			<GIC_SPI 18 IRQ_TYPE_LEVEL_HIGH>,
++			<GIC_SPI 19 IRQ_TYPE_LEVEL_HIGH>;
++		interrupt-affinity = <&cpu0>, <&cpu1>, <&cpu2>, <&cpu3>;
++	};
++
+ 	clocks {
+ 		/* The oscillator is the root of the clock tree. */
+ 		clk_osc: clk-osc {

@@ -1,0 +1,55 @@
+From 5b343294137f6d92a9dbe60d43863b5e3829f925 Mon Sep 17 00:00:00 2001
+From: Gregor Herburger <gregor.herburger@linutronix.de>
+Date: Fri, 4 Sep 2026 11:24:24 +0200
+Subject: [PATCH] arm64: dts: broadcom: bcm2712-rpi-5-b: add spi0 interface
+
+The Raspberry Pi 5 routes the spi0 of the rp1 chip to the pin header.
+
+Add the rp1_spi0 node and its pinctrl nodes to the devicetree to make
+the spi interface available.
+
+Signed-off-by: Gregor Herburger <gregor.herburger@linutronix.de>
+Reviewed-by: Andrea della Porta <andrea.porta@suse.com>
+Link: https://lore.kernel.org/r/20260904-bcm2712-spi-v2-1-6f8fdfb030bc@linutronix.de
+Signed-off-by: Florian Fainelli <florian.fainelli@broadcom.com>
+
+Upstream-Status: Backport [v7.4-rc1, commit 5b343294137f; adapted for 6.18: context only]
+---
+ arch/arm64/boot/dts/broadcom/bcm2712-rpi-5-b.dts | 22 ++++++++++++++++++++++
+ 1 file changed, 22 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/broadcom/bcm2712-rpi-5-b.dts b/arch/arm64/boot/dts/broadcom/bcm2712-rpi-5-b.dts
+index 22073eb..ce203bb 100644
+--- a/arch/arm64/boot/dts/broadcom/bcm2712-rpi-5-b.dts
++++ b/arch/arm64/boot/dts/broadcom/bcm2712-rpi-5-b.dts
+@@ -55,6 +55,28 @@
+ 		function = "vbus1";
+ 		groups = "vbus1";
+ 	};
++
++	rp1_spi0_default_state: rp1-spi0-default-state {
++		function = "spi0";
++		groups = "spi0";
++		bias-disable;
++		drive-strength = <12>;
++		slew-rate = <1>;
++	};
++
++	rp1_spi0_cs_default_state: rp1-spi0-cs-default-state {
++		function = "gpio";
++		pins = "gpio7", "gpio8";
++		bias-pull-up;
++	};
++};
++
++&rp1_spi0 {
++	pinctrl-0 = <&rp1_spi0_default_state &rp1_spi0_cs_default_state>;
++	pinctrl-names = "default";
++
++	num-cs = <2>;
++	cs-gpios = <&rp1_gpio 8 GPIO_ACTIVE_LOW &rp1_gpio 7 GPIO_ACTIVE_LOW>;
+ };
+ 
+ &rp1_usb0 {
+-- 
+2.43.0

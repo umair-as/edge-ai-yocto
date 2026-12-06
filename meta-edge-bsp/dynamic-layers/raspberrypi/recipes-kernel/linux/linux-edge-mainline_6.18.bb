@@ -52,20 +52,27 @@ KBUILD_DEFCONFIG = "defconfig"
 # Platform floor: fragments, the resolved-.config assertion, dev toggles.
 require ${EDGE_BSP_LAYERDIR}/recipes-kernel/linux/edge-kernel-policy.inc
 
-# Board content. The RTC driver and its DT node are backports of the
-# raspberrypi/linux firmware RTC; the AVS thermal zone and the RNG200 node
-# are pending upstream; the ramoops region pairs with pstore-persist.cfg in
-# the policy set. pcie-rpi5.cfg builds the PCIe host bridge and its MIP MSI
-# parent in (RP1 and the accelerator sit behind them); boot-devices-rpi5.cfg
-# builds the SD host in (the dm-verity root cannot wait for a module);
-# rng-rpi5.cfg builds the RNG driver the new node binds. wireless-rpi5.cfg
-# enables the 802.11 stack and brcmfmac for the on-board radio.
+# Board content; each patch header and fragment states its source and reason.
+# Patches: firmware RTC, AVS thermal zone, ramoops, RNG200, Arm PMU, RP1 PWM +
+# pwm-fan cooling, RP1 SPI0 + SLB9672 TPM, mmc aliases (SD card stays mmc0
+# ahead of the Wi-Fi SDIO host), BCM2712 power domain for the V3D GPU.
 SRC_URI:append = " \
     file://patches/0001-rtc-rtc-rpi-add-simple-RTC-driver-for-Raspberry-Pi.patch \
     file://patches/0002-arm64-dts-broadcom-bcm2712-add-rpi-rtc-node.patch \
     file://patches/0003-arm64-dts-broadcom-bcm2712-add-avs-thermal-zone.patch \
     file://patches/0004-arm64-dts-broadcom-bcm2712-rpi-5-b-add-ramoops-reserved-memory.patch \
     file://patches/0005-arm64-dts-broadcom-bcm2712-add-rng200-node.patch \
+    file://patches/0007-arm64-dts-broadcom-bcm2712-add-arm-PMU.patch \
+    file://patches/0008-pwm-rp1-add-RP1-PWM-controller-driver.patch \
+    file://patches/0010-arm64-dts-broadcom-rpi-5-add-RP1-PWM-node.patch \
+    file://patches/0011-arm64-dts-broadcom-bcm2712-rpi-5-b-add-fan-cooling.patch \
+    file://patches/0012-arm64-dts-broadcom-rp1-add-spi-controller.patch \
+    file://patches/0013-arm64-dts-broadcom-bcm2712-rpi-5-b-add-spi0-interface.patch \
+    file://patches/0014-arm64-dts-broadcom-bcm2712-rpi-5-b-add-SLB9672-TPM.patch \
+    file://patches/0015-arm64-dts-broadcom-bcm2712-rpi-5-b-add-mmc-aliases.patch \
+    file://patches/0016-pmdomain-bcm-bcm2835-power-Prepare-to-support-BCM271.patch \
+    file://patches/0017-mfd-bcm2835-pm-Introduce-SoC-specific-type-identifie.patch \
+    file://patches/0018-mfd-bcm2835-pm-Add-BCM2712-PM-device-support.patch \
     file://cfg/boot-devices-rpi5.cfg \
     file://cfg/pcie-rpi5.cfg \
     file://cfg/rng-rpi5.cfg \
@@ -73,6 +80,8 @@ SRC_URI:append = " \
     file://cfg/rtc-rpi.cfg \
     file://cfg/localversion-rpi5.cfg \
     file://cfg/wireless-rpi5.cfg \
+    file://cfg/fan-rpi5.cfg \
+    file://cfg/tpm-rpi5.cfg \
     file://cfg/xtables-legacy-off.cfg \
     file://cfg/9p-off.cfg \
 "
@@ -87,12 +96,17 @@ SRC_URI:append = "${@' file://patches/0006-drivers-char-broadcom-add-vcio-mailbo
 
 # Asserted with the platform symbols: a modular SD host, PCIe bridge, MSI
 # parent or RNG is a green build whose root device, network, accelerator or
-# entropy appears too late.
+# entropy appears too late. A fan or TPM driver dropped by an unmet
+# dependency is a green build with an uncontrolled fan or no TPM.
 EDGE_KERNEL_POLICY_EXTRA_CONFIG = " \
     CONFIG_MMC_SDHCI_BRCMSTB=y \
     CONFIG_PCIE_BRCMSTB=y \
     CONFIG_BCM2712_MIP=y \
     CONFIG_HW_RANDOM_IPROC_RNG200=y \
+    CONFIG_PWM_RASPBERRYPI_RP1=m \
+    CONFIG_SENSORS_PWM_FAN=m \
+    CONFIG_TCG_TIS_SPI=m \
+    CONFIG_SPI_DW_MMIO=m \
 "
 
 # FIT trust anchor. U-Boot on this board takes its control FDT from the

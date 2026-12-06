@@ -1,7 +1,7 @@
 SUMMARY     = "udev rules and group for user-space I/O device access"
-DESCRIPTION = "Creates the gpio system group and installs the udev rule that \
-gives it 0660 access to the GPIO character devices, so a member can drive \
-header GPIO through libgpiod without root."
+DESCRIPTION = "Creates the gpio system group and installs the udev rules that \
+give it 0660 access to the GPIO character devices (libgpiod without root) \
+and keep the board fan's PWM running at cooling state 0."
 HOMEPAGE    = "https://github.com/umair-as/edge-ai-yocto"
 SECTION     = "base"
 LICENSE     = "MIT"
