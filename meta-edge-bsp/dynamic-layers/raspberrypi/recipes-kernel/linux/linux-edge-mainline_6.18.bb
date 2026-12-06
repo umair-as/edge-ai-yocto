@@ -94,6 +94,13 @@ SRC_URI:append = " \
 EDGE_ENABLE_VCIO ?= "1"
 SRC_URI:append = "${@' file://patches/0006-drivers-char-broadcom-add-vcio-mailbox-userspace-driver.patch file://cfg/vcio-rpi.cfg' if d.getVar('EDGE_ENABLE_VCIO') == '1' else ''}"
 
+# fprobe (BPF kprobe_multi links, tracefs fprobe events) with the BTF lab
+# fragment. 6.18 builds it on DYNAMIC_FTRACE_WITH_ARGS; the 6.12 RZ/V2L kernel
+# needs DYNAMIC_FTRACE_WITH_REGS, which arm64 lacks, so it is not in the shared
+# btf-core-dev.cfg.
+SRC_URI:append = "${@' file://cfg/fprobe-dev.cfg' if d.getVar('EDGE_ENABLE_BTF_CORE_DEV') == '1' else ''}"
+EDGE_KERNEL_POLICY_EXTRA_CONFIG:append = "${@' CONFIG_FPROBE=y CONFIG_FPROBE_EVENTS=y' if d.getVar('EDGE_ENABLE_BTF_CORE_DEV') == '1' else ''}"
+
 # Asserted with the platform symbols: a modular SD host, PCIe bridge, MSI
 # parent or RNG is a green build whose root device, network, accelerator or
 # entropy appears too late. A fan or TPM driver dropped by an unmet

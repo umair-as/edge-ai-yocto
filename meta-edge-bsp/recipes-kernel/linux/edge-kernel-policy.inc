@@ -59,6 +59,8 @@ EDGE_ENABLE_BTF_CORE_DEV ?= "0"
 SRC_URI:append = "${@' file://cfg/btf-core-dev.cfg' if d.getVar('EDGE_ENABLE_BTF_CORE_DEV') == '1' else ''}"
 DEPENDS:append = "${@' pahole-native' if d.getVar('EDGE_ENABLE_BTF_CORE_DEV') == '1' else ''}"
 KERNEL_DEBUG = "${@'True' if d.getVar('EDGE_ENABLE_BTF_CORE_DEV') == '1' else ''}"
+# Asserted, since a dropped DEBUG_INFO_BTF still builds green.
+EDGE_KERNEL_POLICY_EXTRA_CONFIG:append = "${@' CONFIG_DEBUG_INFO_BTF=y' if d.getVar('EDGE_ENABLE_BTF_CORE_DEV') == '1' else ''}"
 
 # JTAG/OpenOCD source-level kernel-debug fragment — opt-in, off by default.
 # Appended last so its KASLR/lockup-detector overrides win the merge over
