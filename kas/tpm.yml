@@ -1,13 +1,10 @@
-# Capability fragment: meta-secure-core (Wind River) — TPM2 + IMA/EVM
-# integrity + signing-key tooling + LUKS-with-TPM userspace.
+# Board fragment: meta-secure-core (Wind River) — TPM2 userspace, plus the
+# IMA/EVM, signing-key and LUKS layers (inert: their appends are gated on
+# the ima/luks/tpm2 distro features, which no board sets).
 #
-# Self-contained: pure additive overlay. No `includes:`. Compose with
-# the base+machine stack at invocation time:
-#   kas build kas/base.yml:kas/machines/<board>.yml:kas/tpm.yml
-#   make dev TPM=1                                # via Makefile flag
-#
-# No machine fragment composes it; the Makefile TPM=1 flag is the opt-in.
-# RZ/V2L SMARC EVK has no on-board TPM and needs an external module.
+# Composed only by the machine fragment of a board with TPM hardware:
+# kas/machines/raspberrypi5.yml (SLB9672 on RP1 SPI0). No make flag: RZ/V2L
+# and VENTUNO Q have no TPM.
 #
 # Sublayers loaded:
 #   meta-secure-core-common  — scaffolding required by the others
@@ -44,3 +41,10 @@ repos:
       meta-tpm2:
       meta-encrypted-storage:
       meta-integrity:
+
+local_conf_header:
+  tpm2_userspace: |
+    # systemd-cryptenroll, systemd-creds and has-tpm2 need systemd built
+    # against tpm2-tss, which only meta-tpm2 provides. Its RDEPENDS bring
+    # tpm2-tss (tss account, udev rules) and libtss2-tcti-device.
+    PACKAGECONFIG:append:pn-systemd = " tpm2"

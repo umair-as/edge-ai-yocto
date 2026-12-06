@@ -54,6 +54,7 @@ COLLECTION_BOARDS = {
     "raspberrypi": {"raspberrypi5"},
     "meta-deepx-m1": {"raspberrypi5"},
     "qcom": {"ventuno-q"},
+    "tpm2": {"raspberrypi5"},
     "virtualization-layer": set(BOARDS),
 }
 

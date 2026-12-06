@@ -15,9 +15,9 @@
 #
 # Image-agnostic: NOT an image overlay. The
 # Makefile (or a manual `kas shell -c 'bitbake <target>'`) picks the
-# image at build time. Capability fragments (kas/tpm.yml,
-# kas/accel/<name>.yml, kas/sbom-cve.yml) are added at invocation,
-# either via Makefile flags (TPM=1, ACCEL=<name>, SBOM_TUNE=1) or by
+# image at build time. Capability fragments (kas/accel/<name>.yml,
+# kas/sbom-cve.yml) are added at invocation,
+# either via Makefile flags (ACCEL=<name>, SBOM_TUNE=1) or by
 # composing them onto the kas command line.
 
 header:

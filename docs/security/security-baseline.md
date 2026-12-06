@@ -107,7 +107,7 @@ offline runner, a signature policy for the base image, and a verified model stor
 | Control | Status | Implementation |
 |---|---|---|
 | 4.a — dm-verity rootfs (immutable) | ✅ | RAUC raw-writes `ext4.verity`; the signed slot FIT supplies the root hash and early `dm-mod.create`, mounting `/dev/dm-0` read-only. On-target flash, boot, deliberate corruption detection, and OTA replacement/rollback validation are complete. |
-| 4.b — `/data` LUKS encryption | 🟡 | `cryptsetup` (LUKS + `veritysetup`) userspace ships in `packagegroup-edge-security`, unwired. Needs an external TPM2 chip (neither board has an internal TPM) or a PBKDF-derived key from a per-device secret. |
+| 4.b — `/data` LUKS encryption | 🟡 | `cryptsetup` (LUKS + `veritysetup`) userspace ships in `packagegroup-edge-security`, unwired. Needs a sealed key: the Raspberry Pi 5 TPM2 (systemd `tpm2` support ships), an external TPM2 module on the other boards, or a PBKDF-derived key from a per-device secret. |
 | 4.c — Key material protection | ⏸ | TPM-sealed LUKS key. Same blocker as 4.b. |
 
 ### 5. Data in transit

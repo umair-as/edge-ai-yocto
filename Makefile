@@ -23,10 +23,16 @@ override KAS_BUILD_DIR := $(CURDIR)/build/$(BOARD)
 export KAS_BUILD_DIR
 
 # Capability flags: FLAG=1 composes kas/<fragment>.yml; `make help` lists them.
-FLAGS := TPM:tpm SBOM_TUNE:sbom-cve NETBOOT:dev-netboot JTAG:jtag-debug BPF:bpf-labs \
+FLAGS := SBOM_TUNE:sbom-cve NETBOOT:dev-netboot JTAG:jtag-debug BPF:bpf-labs \
          OPTEE_EXAMPLES:optee-examples BOOTLOADER_UPDATE:bootloader-update
 flag_var  = $(word 1,$(subst :, ,$(1)))
 flag_yml  = kas/$(word 2,$(subst :, ,$(1))).yml
+# The TPM userspace is a board fact (kas/machines/raspberrypi5.yml composes
+# kas/tpm.yml); a TPM flag on a board without TPM hardware would build a
+# userspace with no device.
+ifneq ($(TPM),)
+$(error TPM is not a make flag: kas/machines/raspberrypi5.yml composes kas/tpm.yml, and no other board has a TPM)
+endif
 CAPABILITY_YMLS := $(strip $(foreach f,$(FLAGS),$(if $(filter 1,$($(call flag_var,$(f)))),$(call flag_yml,$(f)))))
 
 # ACCEL=<name> adds kas/accel/<name>.yml on top of the machine's own accelerator.

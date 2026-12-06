@@ -75,7 +75,7 @@ Documents here:
 | Module signing | `CONFIG_MODULE_SIG_FORCE=y`; in-tree modules and, on RZ/V2L, the four hand-installed Renesas modules are signed | Lockdown activation remains deferred |
 | IMA/EVM | `CONFIG_INTEGRITY=y`, `IMA=y`, `EVM=y` | `ima_appraise=enforce` cmdline + signed policy chain |
 | SELinux enforcing | MCS policy validated in permissive | `selinux=1 enforcing=1` boot with full AVC-clean policy set |
-| TPM2 binding | `meta-tpm2` loaded via `kas/tpm.yml` | An external SPI/I2C TPM2 chip and its driver (neither board has an on-board TPM), LUKS-volume key sealing flow |
+| TPM2 binding | Raspberry Pi 5: SLB9672 on RP1 SPI0 (`tpm_tis_spi`), `kas/tpm.yml` composed by the machine fragment, systemd built with `tpm2`, `tpm2-tools` on dev images. The other boards have no TPM | LUKS-volume key sealing flow; TPM-held device keys |
 
 ## What's deliberately deferred (prod tier scope)
 
