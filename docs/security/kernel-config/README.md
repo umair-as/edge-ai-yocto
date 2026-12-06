@@ -30,12 +30,11 @@ The prod tier is the one under claim: the dev tier adds debug fragments
   kernel must carry (module signature enforcement, dm-verity, the LSM stack)
   are asserted independently by `do_edge_kernel_policy_assert`; a baseline
   entry cannot waive them.
-- **`khc` stage of the Yocto check** (`make ci CI_ARGS=--khc`,
-  [docs/dev/ci.md](../../dev/ci.md)): re-derives the
-  `.config` on the build host, runs the gate, and fails if the snapshot here
-  differs from the build. Snapshot freshness and hardening policy are
-  different checks: an unrelated config change stales the snapshot without
-  violating policy.
+- **On demand** (`make kernel-hardening-check BOARD=<board>`): re-derives
+  the prod `.config` on the build host and runs the gate on it. Comparing that
+  export with the snapshot here shows whether the snapshot is stale. Snapshot
+  freshness and hardening policy are different checks: an unrelated config
+  change stales the snapshot without violating policy.
 
 ## Refreshing after a kernel config change
 
