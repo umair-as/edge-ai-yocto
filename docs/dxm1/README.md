@@ -93,6 +93,11 @@ network namespace via a bind-mounted socket and a shared host PID
 namespace — see [`integration-notes.md`](integration-notes.md) for the
 mechanism.
 
+## Manual profiling
+
+Capture matched idle/contention timings and summarize them offline with the
+standalone [DX-M1 profiling workflow](../dev/dxm1-profiling.md).
+
 ## Status
 
 Proven on hardware: enumeration, MSI, driver probe, device node policy,
