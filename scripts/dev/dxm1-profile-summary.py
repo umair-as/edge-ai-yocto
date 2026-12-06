@@ -202,6 +202,7 @@ def provenance(
         "--no-big-num",
         "-e",
         "task-clock,cycles,instructions,context-switches,page-faults",
+        "--",
         "taskset",
         "-c",
         settings["run_cpu"],
@@ -226,9 +227,11 @@ def provenance(
             argv = shlex.split((root / f"{label}.command").read_text())
         except ValueError as error:
             raise ValueError(f"{label}.command: {error}") from error
-        # Early schema-1 records omit perf's output-file option.
+        # Schema-1 records permit an omitted perf output option and separator.
         if argv[:5] == ["perf", "stat", "--no-big-num", "-o", f"{label}.stat"]:
             del argv[3:5]
+        if argv[:6] == expected[:5] + ["taskset"]:
+            argv.insert(5, "--")
         if argv != expected:
             raise ValueError(f"{label}.command differs from capture settings")
     return {"sha256": producer[1], "path": producer[2]}
