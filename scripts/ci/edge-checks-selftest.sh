@@ -159,6 +159,135 @@ mkdir -p "$T/checks"
     block_end
 )
 
+# --- RPi 5 hardware: expected devices and missing/incorrect state -------------
+
+(
+    pass=0 fail=0
+    . "$EC/lib.sh"
+    . "$EC/smoke/75-devtools.sh"
+    . "$EC/smoke/76-rpi5-hardware.sh"
+    EDGE_MACHINE=raspberrypi5 EDGE_IMAGE=edge-image-dev
+    edge_cap_board_rpi5 && ok || bad "RPi5 capability absent"
+    printf '           PID: 1234 (sleep)\n       Storage: /var/lib/systemd/coredump/core.sleep.1000.x.1234.1.zst (present)\n' \
+        | coredump_storage_present && ok || bad "present core dump rejected"
+    for storage in 'Storage: /var/lib/systemd/coredump/core.x.zst (missing)' 'Storage: none' 'Storage: /var/lib/systemd/coredump/core.x.zst (inaccessible)' 'PID: 1234 (sleep)'; do
+        printf '%s\n' "$storage" | coredump_storage_present && bad "core dump accepted: $storage" || ok
+    done
+    edge_cap_board_rpi5_dev && ok || bad "RPi5 dev capability absent"
+    EDGE_MACHINE=smarc-rzv2l
+    edge_cap_board_rpi5 >/dev/null && bad "RPi5 checks selected on RZ/V2L" || ok
+    EDGE_MACHINE=raspberrypi5 EDGE_IMAGE=edge-image-prod
+    edge_cap_board_rpi5_dev >/dev/null && bad "perf selected on prod" || ok
+
+    printf '123;;cycles;100;100.00\n456;;instructions;100;100.00\n' | rpi5_perf_counts && ok || bad "perf positive counters rejected"
+    for counters in '0;;cycles;\n456;;instructions;' '123;;cycles;' '<not supported>;;cycles;\n456;;instructions;' '123;;cycles;\n<not counted>;;instructions;'; do
+        printf '%b\n' "$counters" | rpi5_perf_counts && bad "perf accepted missing/unsupported/zero counter" || ok
+    done
+
+    r=$T/rpi5
+    mkdir -p "$r/proc/device-tree/arm-pmu" "$r/sys/bus/event_source/devices/armv8_cortex_a76"
+    printf 'arm,cortex-a76-pmu\0' > "$r/proc/device-tree/arm-pmu/compatible"
+    printf '7\n' > "$r/sys/bus/event_source/devices/armv8_cortex_a76/type"
+    eq "PMU good" "$(chk_rpi5_pmu "$r" | grep -c '  PASS ')" 2
+    printf 'arm,wrong-pmu\0' > "$r/proc/device-tree/arm-pmu/compatible"
+    eq "PMU wrong compatible" "$(chk_rpi5_pmu "$r" | grep -c '  FAIL ')" 1
+    printf 'arm,cortex-a76-pmu\0' > "$r/proc/device-tree/arm-pmu/compatible"
+    printf 'unavailable\n' > "$r/sys/bus/event_source/devices/armv8_cortex_a76/type"
+    eq "PMU invalid event source" "$(chk_rpi5_pmu "$r" | grep -c '  FAIL ')" 1
+    eq "PMU missing" "$(chk_rpi5_pmu "$T/absent" | grep -c '  FAIL ')" 2
+
+    zone=$r/sys/class/thermal/thermal_zone3
+    cooling=$r/sys/class/thermal/cooling_device7
+    hwmon=$r/sys/class/hwmon/hwmon5
+    mkdir -p "$zone" "$cooling" "$hwmon"
+    printf 'cpu-thermal\n' > "$zone/type"
+    printf '62000\n' > "$zone/temp"
+    printf 'pwm-fan\n' > "$cooling/type"
+    printf '4\n' > "$cooling/max_state"
+    printf '2\n' > "$cooling/cur_state"
+    ln -s "$cooling" "$zone/cdev0"
+    printf 'pwmfan\n' > "$hwmon/name"
+    printf '125\n' > "$hwmon/pwm1"
+    printf '2\n' > "$hwmon/pwm1_enable"
+    i=0
+    for temp in 50000 60000 67500 75000; do
+        printf 'active\n' > "$zone/trip_point_${i}_type"
+        printf '%s\n' "$temp" > "$zone/trip_point_${i}_temp"
+        i=$((i + 1))
+    done
+    eq "fan good" "$(chk_rpi5_fan "$r" | grep -c '  PASS ')" 4
+    printf '1\n' > "$hwmon/pwm1_enable"
+    eq "fan off-mode that disables the PWM" "$(chk_rpi5_fan "$r" | grep -c '  FAIL ')" 1
+    printf '2\n' > "$hwmon/pwm1_enable"
+    for i in 1 2 3 4; do ln -s "$cooling" "$zone/cdev$i"; done
+    eq "five thermal maps report one fan" "$(chk_rpi5_fan "$r" | grep -c '  PASS ')" 4
+    eq "fan missing" "$(chk_rpi5_fan "$T/absent" | grep -c '  FAIL ')" 3
+    printf '50000\n' > "$zone/trip_point_3_temp"
+    eq "fan duplicate trip cannot hide missing threshold" "$(chk_rpi5_fan "$r" | grep -c '  FAIL ')" 1
+    printf '75000\n' > "$zone/trip_point_3_temp"
+    printf '5\n' > "$cooling/cur_state"
+    eq "fan cooling state out of range" "$(chk_rpi5_fan "$r" | grep -c '  FAIL ')" 2
+    printf '2\n' > "$cooling/cur_state"
+    printf '256\n' > "$hwmon/pwm1"
+    eq "fan PWM out of range" "$(chk_rpi5_fan "$r" | grep -c '  FAIL ')" 2
+
+    render=$r/sys/class/drm/renderD129
+    mkdir -p "$render/device" "$r/dev/dri" "$r/drivers/v3d" "$r/drivers/panfrost"
+    ln -s "$r/drivers/v3d" "$render/device/driver"
+    ln -s /dev/null "$r/dev/dri/renderD129"
+    eq "V3D matches driver rather than render index" "$(chk_rpi5_v3d "$r")" "  PASS  V3D bound with /dev/dri/renderD129"
+    ln -sfn "$r/drivers/panfrost" "$render/device/driver"
+    eq "another GPU cannot satisfy V3D" "$(chk_rpi5_v3d "$r" | grep -c '  FAIL ')" 1
+    eq "V3D missing" "$(chk_rpi5_v3d "$T/absent" | grep -c '  FAIL ')" 1
+
+    sd=$r/sys/class/mmc_host/mmc0/mmc0:0001
+    wifi=$r/sys/class/mmc_host/mmc1/mmc1:0001
+    mkdir -p "$sd" "$wifi" "$r/sys/class/block/mmcblk0"
+    ln -s "$sd" "$r/sys/class/block/mmcblk0/device"
+    printf 'SD\n' > "$sd/type"
+    printf 'SDIO\n' > "$wifi/type"
+    eq "MMC good" "$(chk_rpi5_mmc "$r" | grep -c '  PASS ')" 2
+    printf 'MMC\n' > "$sd/type"
+    eq "eMMC cannot satisfy SD check" "$(chk_rpi5_mmc "$r" | grep -c '  FAIL ')" 1
+    printf 'SD\n' > "$wifi/type"
+    ln -sfn "$wifi" "$r/sys/class/block/mmcblk0/device"
+    eq "wrong MMC hosts" "$(chk_rpi5_mmc "$r" | grep -c '  FAIL ')" 2
+    eq "MMC missing" "$(chk_rpi5_mmc "$T/absent" | grep -c '  FAIL ')" 2
+
+    EDGE_MACHINE=raspberrypi5
+    edge_cap_board_rpi5_tpm "$r" >/dev/null && bad "absent TPM auto-selected" || ok
+    tpm=$r/sys/class/tpm/tpm0
+    mkdir -p "$tpm/device" "$r/drivers/tpm_tis_spi"
+    printf '2\n' > "$tpm/tpm_version_major"
+    ln -s "$r/drivers/tpm_tis_spi" "$tpm/device/driver"
+    ln -s /dev/null "$r/dev/tpm0"
+    ln -s /dev/null "$r/dev/tpmrm0"
+    edge_cap_board_rpi5_tpm "$r" >/dev/null && ok || bad "present TPM not selected"
+    eq "TPM good" "$(chk_rpi5_tpm "$r" | grep -c '  PASS ')" 4
+    printf '1\n' > "$tpm/tpm_version_major"
+    eq "TPM wrong version" "$(chk_rpi5_tpm "$r" | grep -c '  FAIL ')" 1
+    eq "required TPM absent fails" "$(chk_rpi5_tpm "$T/absent" | grep -c '  FAIL ')" 4
+    EDGE_IMAGE=edge-image-dev
+    edge_cap_board_rpi5_tpm_dev "$r" >/dev/null && ok || bad "TPM tools not selected on dev"
+    edge_cap_board_rpi5_tpm_dev "$T/absent" >/dev/null && bad "TPM tools selected without a TPM" || ok
+    EDGE_IMAGE=edge-image-prod
+    edge_cap_board_rpi5_tpm_dev "$r" >/dev/null && bad "TPM tools selected on prod" || ok
+    # Built without tpm2 (the pre-port image), then complete; firmware optional.
+    printf 'partial\n+firmware\n+driver\n-system\n+subsystem\n-libraries\n  -libtss2-esys.so.0\n' \
+        | rpi5_has_tpm2_ok && bad "has-tpm2 accepted a systemd without TPM2 support" || ok
+    printf 'yes\n+firmware\n+driver\n+system\n+subsystem\n+libraries\n  +libtss2-esys.so.0\n' \
+        | rpi5_has_tpm2_ok && ok || bad "has-tpm2 rejected complete support"
+    printf 'partial\n-firmware\n+driver\n+system\n+subsystem\n+libraries\n' \
+        | rpi5_has_tpm2_ok && ok || bad "has-tpm2 required EFI/ACPI firmware discovery"
+    printf 'partial\n+firmware\n-driver\n+system\n+subsystem\n+libraries\n' \
+        | rpi5_has_tpm2_ok && bad "has-tpm2 accepted a missing driver" || ok
+    printf '' | rpi5_has_tpm2_ok && bad "has-tpm2 accepted empty output" || ok
+    caps='TPM2_PT_FAMILY_INDICATOR:\n  raw: 0x322E3000\n  value: "2.0"\nTPM2_PT_MANUFACTURER:\n  raw: 0x49465800\n  value: "IFX"\nTPM2_PT_VENDOR_STRING_1:\n  raw: 0x534C4239\n  value: "SLB9"\n'
+    eq "TPM manufacturer" "$(printf '%b' "$caps" | rpi5_tpm_manufacturer)" IFX
+    eq "TPM manufacturer absent" "$(printf 'TPM2_PT_FAMILY_INDICATOR:\n  value: "2.0"\nTPM2_PT_VENDOR_STRING_1:\n  value: "SLB9"\n' | rpi5_tpm_manufacturer)" ""
+    block_end
+)
+
 # --- runner: capabilities, selection, results, skip report --------------------
 
 cat > "$T/suite.sh" <<'EOF'
@@ -239,6 +368,6 @@ for s in edge-smoke-test.sh edge-verity-check.sh; do
 done
 
 while read -r p f; do pass=$((pass + p)); fail=$((fail + f)); done < "$T/counts"
-[ "$(wc -l < "$T/counts")" -eq 4 ] || bad "a test block did not finish"
+[ "$(wc -l < "$T/counts")" -eq 5 ] || bad "a test block did not finish"
 echo "edge-checks selftest: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
