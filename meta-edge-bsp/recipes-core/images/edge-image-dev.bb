@@ -69,6 +69,8 @@ EDGE_ENABLE_JTAG_DEBUG ?= "0"
 # (bpftool, ...).
 EDGE_ENABLE_BTF_CORE_DEV ?= "0"
 IMAGE_INSTALL:append = "${@' packagegroup-edge-bpf' if d.getVar('EDGE_ENABLE_BTF_CORE_DEV') == '1' else ''}"
+# Board bench tools for the BPF lab (EDGE_MACHINE_BPF_INSTALL), with BPF=1 only.
+IMAGE_INSTALL:append = "${@bb.utils.contains('EDGE_ENABLE_BTF_CORE_DEV', '1', ' ' + (d.getVar('EDGE_MACHINE_BPF_INSTALL') or ''), '', d)}"
 
 # Bootchain updaters, named by the board (EDGE_MACHINE_BOOTLOADER_UPDATE_INSTALL).
 # Off by default: single-copy bootchain storage. BOOTLOADER_UPDATE=1.
