@@ -6,7 +6,8 @@
 # journald/machine-id/sshd-key persistence, the container runtime (root,
 # rootless, edge-ctr, Quadlet, user API), RAUC pre-flight (installed, keyring,
 # data directory), security baseline, kernel config expectation lists, the
-# accelerator stack, networking. edge-verity-check.sh owns the boot chain:
+# accelerator stack, RPi 5 hardware and optional TPM, networking.
+# edge-verity-check.sh owns the boot chain:
 # cmdline, dm-verity, slot FITs/ESP entries, boot env and RAUC slot state.
 #
 # Run as devel (or root); sudo only where required; non-destructive apart
