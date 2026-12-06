@@ -55,7 +55,8 @@ KERNEL_DEVICETREE = "broadcom/bcm2712-rpi-5-b.dtb"
 # data p4. Slot identity for udev comes from the GPT partition names; the
 # device paths below are written into the signed dm-verity table and the
 # U-Boot env defaults, where a wrong value is a correctly-signed image that
-# cannot mount its own root. mmcblk0 is the SD card, the only MMC host.
+# cannot mount its own root. mmcblk0 is the SD card: kernel patch 0015 pins
+# the mmc0/mmc1 aliases, since the Wi-Fi SDIO host would otherwise race it.
 EDGE_PTABLE = "gpt"
 EDGE_BOOT_DEVICE   ?= "/dev/mmcblk0p1"
 EDGE_SLOT_A_DEVICE ?= "/dev/mmcblk0p2"
@@ -102,8 +103,9 @@ EDGE_MACHINE_EXTRA_INSTALL ?= "linux-firmware-rpidistro-bcm43455 bluez-firmware-
 EDGE_MACHINE_BOOTLOADER_UPDATE_INSTALL = "rpi-eeprom edge-rpi-eeprom edge-rpi-bootfiles-update"
 
 # devel joins the I/O groups the board's recipes create. i2c and spi are not
-# offered: mainline 6.18 exposes no RP1 header I2C/SPI controller for this
-# board, only two SoC-internal I2C buses, and no spidev node.
+# offered: mainline 6.18 exposes no RP1 header I2C controller, only two
+# SoC-internal I2C buses, and RP1 SPI0 (kernel patches 0012/0013) carries only
+# the TPM, with no spidev node.
 EDGE_BOARD_DEVEL_GROUPS = "gpio"
 
 # --- Boot artifacts (contract in edge-ab-image.bbclass) ------------------

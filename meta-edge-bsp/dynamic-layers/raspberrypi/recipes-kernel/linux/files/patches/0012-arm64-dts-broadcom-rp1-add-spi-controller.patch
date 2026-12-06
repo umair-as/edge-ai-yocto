@@ -1,0 +1,151 @@
+From aa54b05437984cec950b634382dd4d96e65881f1 Mon Sep 17 00:00:00 2001
+From: Gregor Herburger <gregor.herburger@linutronix.de>
+Date: Tue, 11 Aug 2026 18:04:15 +0200
+Subject: [PATCH] arm64: dts: broadcom: rp1: add spi controller
+
+The rp1 processor found on the Raspberry Pi 5 has nine Synchronous
+Serial Interfaces.
+
+Add the relevant nodes to the devicetree.
+
+Signed-off-by: Gregor Herburger <gregor.herburger@linutronix.de>
+Link: https://lore.kernel.org/r/20260811-bcm2712-spi-v1-1-4c1708d354bb@linutronix.de
+Signed-off-by: Florian Fainelli <florian.fainelli@broadcom.com>
+
+Upstream-Status: Backport [v7.4-rc1, commit aa54b0543798; adapted for 6.18: context only]
+---
+ arch/arm64/boot/dts/broadcom/rp1-common.dtsi | 119 +++++++++++++++++++++++++++
+ 1 file changed, 119 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/broadcom/rp1-common.dtsi b/arch/arm64/boot/dts/broadcom/rp1-common.dtsi
+index 5a815c3..b31b967 100644
+--- a/arch/arm64/boot/dts/broadcom/rp1-common.dtsi
++++ b/arch/arm64/boot/dts/broadcom/rp1-common.dtsi
+@@ -26,6 +26,125 @@ pci_ep_bus: pci-ep-bus@1 {
+ 				       <200000000>;  // RP1_CLK_SYS
+ 	};
+ 
++	rp1_spi8: spi@4004c000 {
++		compatible = "snps,dw-apb-ssi";
++		reg = <0x00 0x4004c000  0x0 0x130>;
++		interrupts = <56 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&rp1_clocks RP1_CLK_SYS>;
++		clock-names = "ssi_clk";
++		#address-cells = <1>;
++		#size-cells = <0>;
++		num-cs = <2>;
++
++		status = "disabled";
++	};
++
++	rp1_spi0: spi@40050000 {
++		compatible = "snps,dw-apb-ssi";
++		reg = <0x00 0x40050000  0x0 0x130>;
++		interrupts = <19 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&rp1_clocks RP1_CLK_SYS>;
++		clock-names = "ssi_clk";
++		#address-cells = <1>;
++		#size-cells = <0>;
++		num-cs = <4>;
++
++		status = "disabled";
++	};
++
++	rp1_spi1: spi@40054000 {
++		compatible = "snps,dw-apb-ssi";
++		reg = <0x00 0x40054000  0x0 0x130>;
++		interrupts = <20 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&rp1_clocks RP1_CLK_SYS>;
++		clock-names = "ssi_clk";
++		#address-cells = <1>;
++		#size-cells = <0>;
++		num-cs = <3>;
++
++		status = "disabled";
++	};
++
++	rp1_spi2: spi@40058000 {
++		compatible = "snps,dw-apb-ssi";
++		reg = <0x00 0x40058000  0x0 0x130>;
++		interrupts = <21 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&rp1_clocks RP1_CLK_SYS>;
++		clock-names = "ssi_clk";
++		#address-cells = <1>;
++		#size-cells = <0>;
++		num-cs = <2>;
++
++		status = "disabled";
++	};
++
++	rp1_spi3: spi@4005c000 {
++		compatible = "snps,dw-apb-ssi";
++		reg = <0x00 0x4005c000  0x0 0x130>;
++		interrupts = <22 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&rp1_clocks RP1_CLK_SYS>;
++		clock-names = "ssi_clk";
++		#address-cells = <1>;
++		#size-cells = <0>;
++		num-cs = <2>;
++
++		status = "disabled";
++	};
++
++	rp1_spi4: spi@40060000 {
++		compatible = "snps,dw-apb-ssi";
++		reg = <0x00 0x40060000  0x0 0x130>;
++		interrupts = <23 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&rp1_clocks RP1_CLK_SYS>;
++		clock-names = "ssi_clk";
++		#address-cells = <0>;
++		#size-cells = <0>;
++		num-cs = <1>;
++		spi-slave;
++
++		status = "disabled";
++	};
++
++	rp1_spi5: spi@40064000 {
++		compatible = "snps,dw-apb-ssi";
++		reg = <0x00 0x40064000  0x0 0x130>;
++		interrupts = <24 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&rp1_clocks RP1_CLK_SYS>;
++		clock-names = "ssi_clk";
++		#address-cells = <1>;
++		#size-cells = <0>;
++		num-cs = <2>;
++
++		status = "disabled";
++	};
++
++	rp1_spi6: spi@40068000 {
++		compatible = "snps,dw-apb-ssi";
++		reg = <0x00 0x40068000  0x0 0x130>;
++		interrupts = <54 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&rp1_clocks RP1_CLK_SYS>;
++		clock-names = "ssi_clk";
++		#address-cells = <1>;
++		#size-cells = <0>;
++		num-cs = <3>;
++
++		status = "disabled";
++	};
++
++	rp1_spi7: spi@4006c000 {
++		compatible = "snps,dw-apb-ssi";
++		reg = <0x00 0x4006c000  0x0 0x130>;
++		interrupts = <55 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&rp1_clocks RP1_CLK_SYS>;
++		clock-names = "ssi_clk";
++		#address-cells = <0>;
++		#size-cells = <0>;
++		num-cs = <1>;
++		spi-slave;
++
++		status = "disabled";
++	};
++
+ 	rp1_gpio: pinctrl@400d0000 {
+ 		compatible = "raspberrypi,rp1-gpio";
+ 		reg = <0x00 0x400d0000  0x0 0xc000>,
+-- 
+2.43.0

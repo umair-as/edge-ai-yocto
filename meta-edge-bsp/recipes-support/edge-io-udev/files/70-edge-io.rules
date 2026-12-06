@@ -8,3 +8,9 @@ SUBSYSTEM=="gpio", KERNEL=="gpiochip*", GROUP="gpio", MODE="0660"
 # The video group matches the vcgencmd convention and the devel user's groups.
 # Present only where the VCIO driver is built (the Pi); dropped on prod images.
 SUBSYSTEM=="misc", KERNEL=="vcio", GROUP="video", MODE="0660"
+
+# Pi 5 fan: pwm-fan's default off-mode (pwm1_enable=1) disables the PWM at
+# cooling state 0, and a disabled RP1 channel drives its line low, which the
+# inverted-polarity fan reads as full speed. Mode 2 keeps the PWM running at
+# 0% duty, which holds the line at its inactive (high) level: fan off.
+ACTION=="add", SUBSYSTEM=="hwmon", ATTR{name}=="pwmfan", ATTR{pwm1_enable}="2"

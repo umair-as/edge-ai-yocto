@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 17:30:00 +0100
+Subject: [PATCH] arm64: dts: broadcom: bcm2712-rpi-5-b: add SLB9672 TPM on
+ SPI0 CE1
+
+Enable RP1 SPI0 and describe the Infineon SLB9672 TPM 2.0 module fitted
+on the 40-pin header at chip select 1. The SLB9672 is register-compatible
+with the SLB9670 and binds tpm_tis_spi through the existing compatible.
+
+Upstream-Status: Inappropriate [board-specific configuration: add-on TPM module]
+---
+ arch/arm64/boot/dts/broadcom/bcm2712-rpi-5-b.dts | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/broadcom/bcm2712-rpi-5-b.dts b/arch/arm64/boot/dts/broadcom/bcm2712-rpi-5-b.dts
+index ce203bb..65c361c 100644
+--- a/arch/arm64/boot/dts/broadcom/bcm2712-rpi-5-b.dts
++++ b/arch/arm64/boot/dts/broadcom/bcm2712-rpi-5-b.dts
+@@ -142,3 +142,14 @@
+ 		};
+ 	};
+ };
++
++/* Infineon SLB9672 TPM 2.0 module on the 40-pin header, SPI0 CE1. */
++&rp1_spi0 {
++	status = "okay";
++
++	tpm@1 {
++		compatible = "infineon,slb9670", "tcg,tpm_tis-spi";
++		reg = <1>;
++		spi-max-frequency = <32000000>;
++	};
++};
+-- 
+2.43.0
