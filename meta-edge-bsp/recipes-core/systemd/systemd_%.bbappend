@@ -14,3 +14,9 @@ PACKAGECONFIG:append = " openssl"
 # layouts. Enabled for all targets so the unified grow service has it available
 # regardless of boot target. Requires PACKAGECONFIG[openssl] (enabled above).
 PACKAGECONFIG:append = " repart"
+
+# coredump (dev tier): systemd-coredump and coredumpctl. Dumps go to
+# /var/lib/systemd/coredump, which edge-persistence keeps on /data; the
+# default MaxUse/KeepFree limits are relative to that filesystem. Without it
+# the kernel core_pattern discards every dump; prod keeps that.
+PACKAGECONFIG:append:dev = " coredump"
