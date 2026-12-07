@@ -26,6 +26,18 @@ OK='Signed-off-by: Jane Doe <jane@example.invalid>'
 case_ pass "no trailers" "fix(bsp): do a thing
 
 Body."
+case_ pass "subject of exactly 72 characters" "fix(bsp/kernel): drop the passing CHECKPOINT_RESTORE exemption on RPi 5x
+
+Body."
+case_ fail "subject of 73 characters" "fix(bsp/kernel): drop the passing CHECKPOINT_RESTORE exemption on RPi 5xy
+
+Body."
+case_ pass "long git revert subject is exempt" "Revert \"fix(bsp/kernel): drop the passing CHECKPOINT_RESTORE exemption on RPi 5\"
+
+This reverts commit 0123456789abcdef0123456789abcdef01234567."
+case_ pass "non-ASCII subject counted in characters" "docs: ä ä ä ä ä ä ä ä ä ä ä ä ä ä ä ä ä ä ä ä ä ä ä ä ä ä ä ä ä ä ä ä ä
+
+Body."
 case_ pass "legacy Assisted-by is accepted" "fix(bsp): do a thing
 
 Assisted-by: claude-code:some-model"

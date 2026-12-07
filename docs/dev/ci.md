@@ -26,7 +26,7 @@ trailer and leak check at commit time.
   LIC_FILES_CHKSUM except for CLOSED, image and bundle recipes, no BUGTRACKER
   pointing at this repository), and every new commit message passing
   `scripts/hooks/check-commit-trailers.sh`: no AI `Co-Authored-By:`, no
-  `scratch/` or `/home/<user>/` paths
+  `scratch/` or `/home/<user>/` paths, a subject of at most 72 characters
 - the private-key guard over all tracked files
 - shellcheck at warning level on every shell script
 - the ModelPack unit tests, the systemd-boot RAUC backend selftest, the
