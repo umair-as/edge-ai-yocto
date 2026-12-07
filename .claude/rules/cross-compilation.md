@@ -18,18 +18,20 @@ the resulting SDK / sysroot.
 make shell
 # inside kas shell:
 bitbake edge-image-base -c populate_sdk
-# or directly:
-kas shell -c 'bitbake edge-image-base -c populate_sdk' \
-  kas/base.yml:kas/machines/rzv2l.yml
+# or directly (env.sh first, full chain; see AGENTS.md):
+export BOARD=rzv2l
+. scripts/env.sh && kas shell -c 'bitbake edge-image-base -c populate_sdk' \
+  kas/base.yml:kas/machines/$BOARD.yml:kas/local.yml
 ```
 
 SDK installer lands under `build/<BOARD>/tmp/deploy/sdk/`. Install with:
 
 ```bash
-# Name: ${SDK_NAME}-toolchain-${SDK_VERSION}.sh, SDK_NAME = edge-<image>-x86_64-<tune>-<machine>
-./edge-edge-image-base-x86_64-<tune>-<machine>-toolchain-<version>.sh
-# Default install: /usr/local/edge-x86_64 (SDKPATHINSTALL)
-source /usr/local/edge-x86_64/environment-setup-<tune>-oe-linux
+# Name: ${SDK_NAME}-toolchain-${SDK_VERSION}.sh,
+# SDK_NAME = oecore-<image>-x86_64-<tune>-<machine> (oe-core's SDK_NAME_PREFIX)
+./oecore-edge-image-base-x86_64-<tune>-<machine>-toolchain-<version>.sh
+# Default install: /usr/local/oecore-x86_64 (SDKPATHINSTALL); -d DIR picks another
+source /usr/local/oecore-x86_64/environment-setup-<tune>-oe-linux
 ```
 
 After sourcing, the standard cross-compile variables are exported:
