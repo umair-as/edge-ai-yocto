@@ -1,0 +1,67 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# Checks that edge-schedwait sees run-queue wait: a nice-19 sleeper on one
+# CPU, measured alone and then beside a nice-0 CPU hog on the same CPU.
+# Pass: alone median <= 64 us and contended median >= 1024 us (bucket upper
+# bounds). Run as root. Exit 0 pass, 1 fail, 2 bad usage or setup failure.
+set -u
+
+CPU=$(($(nproc) - 1))
+SECS=8
+
+usage() {
+    echo "usage: edge-schedwait-validate [--cpu N] [--seconds N]" >&2
+    exit 2
+}
+
+while [ $# -gt 0 ]; do
+    case $1 in
+        --cpu) CPU=${2:?}; shift 2 ;;
+        --seconds) SECS=${2:?}; shift 2 ;;
+        *) usage ;;
+    esac
+done
+[ "$(id -u)" = 0 ] || { echo "edge-schedwait-validate: run as root" >&2; exit 2; }
+
+HOG=
+cleanup() {
+    if [ -n "$HOG" ]; then
+        kill "$HOG" 2>/dev/null
+        wait "$HOG" 2>/dev/null
+    fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+measure() { # label -> prints the median bucket bound in us, or nothing
+    local out rc
+    out=$(edge-schedwait --duration $((SECS + 30)) -- \
+        edge-schedwait-load sleeper "$CPU" "$SECS" 19 2>&1)
+    rc=$?
+    echo "--- $1" >&2
+    printf '%s\n' "$out" | grep -E '^# (all threads|summary|command)' >&2
+    [ "$rc" = 0 ] || { echo "edge-schedwait exited $rc" >&2; return 1; }
+    printf '%s\n' "$out" | sed -n 's/^# all threads:.* p50<=\([0-9]*\)us.*/\1/p'
+}
+
+echo "edge-schedwait-validate: CPU $CPU, ${SECS}s per run"
+alone=$(measure "sleeper alone") || exit 2
+edge-schedwait-load hog "$CPU" $((SECS + 5)) 0 &
+HOG=$!
+sleep 1
+kill -0 "$HOG" 2>/dev/null || { echo "CPU hog did not start" >&2; exit 2; }
+contended=$(measure "sleeper beside a CPU hog") || exit 2
+cleanup
+HOG=
+
+if [ -z "$alone" ] || [ -z "$contended" ]; then
+    echo "no samples" >&2
+    exit 2
+fi
+if [ "$alone" -le 64 ] && [ "$contended" -ge 1024 ]; then
+    echo "RESULT: PASS median wait alone <=${alone}us, beside a hog <=${contended}us"
+    exit 0
+fi
+echo "RESULT: FAIL median wait alone <=${alone}us, beside a hog <=${contended}us"
+exit 1

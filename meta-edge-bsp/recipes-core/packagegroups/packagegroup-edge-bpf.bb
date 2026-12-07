@@ -18,4 +18,5 @@ RDEPENDS:${PN} = " \
     libbpf \
     edge-bpf-bench-netguard \
     edge-bpf-bench-observe \
+    edge-bpf-bench-schedwait \
 "
