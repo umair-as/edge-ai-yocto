@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+From: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 Date: Wed, 25 Mar 2026 15:09:40 +0100
 Subject: [PATCH] rz/common/bl2: parse OP-TEE header for BL32 entry width
 
@@ -11,7 +11,7 @@ entry-point info into bl32_ep_info.
 
 Upstream-Status: Inappropriate [board-specific boot chain integration]
 
-Signed-off-by: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+Signed-off-by: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 ---
  plat/renesas/rz/common/bl2_plat_setup.c | 7 +++++++
  1 file changed, 7 insertions(+)

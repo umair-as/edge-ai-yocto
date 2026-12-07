@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+From: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 Date: Mon, 16 Jun 2026 00:00:00 +0000
 Subject: [PATCH] arm64: dts: rzg2l-smarc-som: add ramoops reserved-memory
  region
@@ -19,7 +19,7 @@ Layout inside the 256 KB:
 which would otherwise clobber the contents shortly after boot.
 
 Upstream-Status: Inappropriate [board-specific configuration]
-Signed-off-by: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+Signed-off-by: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 ---
  arch/arm64/boot/dts/renesas/rzg2l-smarc-som.dtsi | 9 +++++++++
  1 file changed, 9 insertions(+)

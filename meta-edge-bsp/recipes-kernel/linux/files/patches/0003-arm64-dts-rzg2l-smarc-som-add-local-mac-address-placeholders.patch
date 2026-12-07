@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+From: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 Date: Mon, 16 Mar 2026 10:00:00 +0100
 Subject: [PATCH] arm64: dts: rzg2l-smarc-som: add local-mac-address placeholders for eth0/eth1
 

@@ -1,5 +1,5 @@
 From b4a05f8219e60359fe91774803535371e599cb08 Mon Sep 17 00:00:00 2001
-From: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+From: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 Date: Thu, 16 Jul 2026 21:22:02 +0200
 Subject: [PATCH 09/10] arm64: dts: rzg2l-smarc-som: restore RZ/V2L multimedia
  reserved-memory

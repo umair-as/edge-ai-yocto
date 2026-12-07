@@ -1,5 +1,5 @@
 From aa0900f7bc378566324ccf34b8a89f225b9fe991 Mon Sep 17 00:00:00 2001
-From: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+From: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 Date: Mon, 31 Aug 2026 19:58:50 +0200
 Subject: [PATCH] dx-rt: do not fetch build dependencies during do_install
 MIME-Version: 1.0

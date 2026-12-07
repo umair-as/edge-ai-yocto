@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+From: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 Date: Wed, 25 Mar 2026 10:20:00 +0000
 Subject: [PATCH] smarc-rzv2l: dts: add OP-TEE firmware node for U-Boot
 
@@ -9,7 +9,7 @@ Expose OP-TEE in the U-Boot DT so OP-TEE backed DM drivers can probe
 during board setup. This is required for CONFIG_RNG_OPTEE to bind a
 device and provide KASLR seed material in ft_board_setup().
 
-Signed-off-by: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+Signed-off-by: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 ---
  arch/arm/dts/smarc-rzv2l.dts | 7 +++++++
  1 file changed, 7 insertions(+)

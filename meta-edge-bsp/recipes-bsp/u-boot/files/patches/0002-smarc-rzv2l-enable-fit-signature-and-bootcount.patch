@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+From: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 Date: Sun, 15 Mar 2026 16:40:00 +0000
 Subject: [PATCH] smarc-rzv2l: enable FIT signature and bootcount
 
@@ -9,7 +9,7 @@ Enable FIT signature verification related options, keyed autoboot stop
 string, bootcount persistence, and hash/RSA support in SMARC RZ/V2L
 U-Boot defconfig.
 
-Signed-off-by: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+Signed-off-by: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 ---
 Index: git/configs/smarc-rzv2l_defconfig
 ===================================================================

@@ -1,5 +1,5 @@
 From 87d58802f30bd717ce4a39e072b83d173e4875e5 Mon Sep 17 00:00:00 2001
-From: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+From: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 Date: Tue, 23 Jun 2026 00:00:00 +0200
 Subject: [PATCH] arm64: dts: rzv2l-smarc: add DRP-AI, udmabuf, reserved memory
 
@@ -17,7 +17,7 @@ Carveouts sit in the free 0x70000000-0xbfff0000 gap, clear of global_cma
 (0x58000000), the mmngr region (0x68000000) and ramoops (0xbffc0000).
 
 Upstream-Status: Inappropriate [board-specific configuration]
-Signed-off-by: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+Signed-off-by: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 ---
  .../boot/dts/renesas/r9a07g054l2-smarc.dts    | 49 +++++++++++++++++++
  1 file changed, 49 insertions(+)

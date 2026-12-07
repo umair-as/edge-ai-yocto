@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+From: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 Date: Thu, 12 Jun 2026 00:00:00 +0000
 Subject: [PATCH] arm64: dts: rzg2l-smarc-som: pin mmc aliases for deterministic
  mmcblk numbering
@@ -26,7 +26,7 @@ up with the same enumeration after this patch — they had been
 implicitly assuming this alignment.
 
 Upstream-Status: Inappropriate [board-policy: SoM-specific mmc routing]
-Signed-off-by: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+Signed-off-by: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 ---
  arch/arm64/boot/dts/renesas/rzg2l-smarc-som.dtsi | 2 ++
  1 file changed, 2 insertions(+)

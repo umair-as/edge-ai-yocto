@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+From: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 Date: Fri, 17 Apr 2026 21:20:00 +0200
 Subject: [PATCH] rzg2l: print EDGE_BOOT_VERSION banner in ft_board_setup
 
@@ -9,7 +9,7 @@ boot-chain bring-up.
 
 Upstream-Status: Inappropriate [local build identification only]
 
-Signed-off-by: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+Signed-off-by: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 ---
  board/renesas/rcar-common/common.c | 5 +++++
  1 file changed, 5 insertions(+)

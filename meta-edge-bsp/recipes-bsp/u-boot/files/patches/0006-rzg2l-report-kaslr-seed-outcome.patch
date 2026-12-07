@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+From: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 Date: Wed, 10 Sep 2026 02:00:00 +0100
 Subject: [PATCH] rzg2l: report the kaslr-seed outcome on the console
 
@@ -14,7 +14,7 @@ log shows whether ASLR was seeded rather than leaving it to inference.
 
 Upstream-Status: Inappropriate [board-specific console instrumentation]
 
-Signed-off-by: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+Signed-off-by: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 ---
  board/renesas/rcar-common/common.c | 17 ++++++++++++-----
  1 file changed, 12 insertions(+), 5 deletions(-)
