@@ -28,10 +28,11 @@ blocks are the source of truth; the shared cache **does not** override
 them — alternates only supply objects, kas still checks out the
 declared SHA.
 
-Floating upstream branches (e.g. `meta-rauc` on `wrynose`) are
-captured by `kas lock` into a committed `kas/base.lock.yml`. Bumping
-a floating branch is an explicit `make lock` + commit, not silent
-drift.
+Every `repos:` block pins an explicit `commit:`, so no layer follows a
+floating branch and no lock file is committed. Moving a pin is an
+explicit edit of that `commit:` plus a commit, not silent drift.
+`make lock` (`kas lock`, writing `kas/base.lock.yml`) remains available
+for a repo left on a floating branch.
 
 ## Rationale
 
@@ -94,7 +95,7 @@ for the Yocto-specific shape.
   own paths independently.
 - Verifying drift: `make verify-pins` runs `kas for-all-repos … 'git
   rev-parse HEAD'` and prints the actual SHA each repo is at. Diff
-  against `kas/base.yml` or `kas/base.lock.yml`.
+  against the `commit:` pins in the kas files.
 - Standalone `kas` invocations (outside `make`): source
   `scripts/env.sh` once per shell session. The Makefile exports
   `KAS_WORK_DIR` + `KAS_REPO_REF_DIR` only to its own sub-processes;
@@ -107,15 +108,13 @@ for the Yocto-specific shape.
 
 One edit: a new `repos:` block in `kas/base.yml`. **No** `.gitignore`
 change (the new clone lands in `.kas/`, caught by the existing
-category-level ignore). Optionally re-run `make lock` if the new
-layer tracks a floating branch.
+category-level ignore). The block pins an explicit `commit:`.
 
 **Reproducibility**
 
-`kas/base.lock.yml` (output of `make lock`) freezes floating
-branches to a SHA at the moment of running. Committing the lock file
-means every checkout of this commit can reconstruct the exact source
-state of every upstream layer at that point in time. Pair with
+The explicit `commit:` in every `repos:` block means every checkout of
+a commit of this repo can reconstruct the exact source state of every
+upstream layer at that point in time. Pair with
 deterministic `SOURCE_DATE_EPOCH` (already wired by oe-core) for full
 bit-for-bit reproducibility.
 

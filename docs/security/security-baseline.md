@@ -124,7 +124,7 @@ offline runner, a signature policy for the base image, and a verified model stor
 | Control | Status | Implementation |
 |---|---|---|
 | 6.a — Signed boot chain | 🟡 | U-Boot verifies FIT configurations and RAUC verifies bundles on both boards, but nothing below U-Boot is hardware-authenticated: on RZ/V2L TF-A has `TRUSTED_BOARD_BOOT=0` (BL2 through BL33 unauthenticated); on the Raspberry Pi 5 the firmware loads U-Boot unauthenticated. |
-| 6.b — Signed FIT image | ✅ | `sha256,rsa2048:edge-fit-dev` covers the kernel and slot DTB, including the root hash. Interactive U-Boot commands can still bypass the managed boot macro. |
+| 6.b — Signed FIT image | ✅ | `sha256,rsa4096:edge-fit-dev` covers the kernel and slot DTB, including the root hash. Interactive U-Boot commands can still bypass the managed boot macro. |
 | 6.c — dm-verity at runtime | ✅ | See 4.a; the mapped root was validated on target through flash, boot, deliberate corruption detection, and OTA replacement/rollback. |
 | 6.d — Module signing | ✅ | `MODULE_SIG=y`, `MODULE_SIG_ALL=y`, and `MODULE_SIG_FORCE=y` on every kernel provider; on RZ/V2L the hand-installed Renesas modules use the shared signing include. |
 | 6.e — IMA appraisal | 🟡 | Kernel `CONFIG_IMA=y`, `IMA_LSM_RULES=y`. No `ima_appraise=enforce` cmdline and no signed policy. |
@@ -167,14 +167,14 @@ offline runner, a signature policy for the base image, and a verified model stor
 | Control | Status | Implementation |
 |---|---|---|
 | 11.a — System events logged | ✅ | journald persistent + auditd. |
-| 11.b — Build provenance | ✅ | `EDGE_BUILD_ID` (from `SOURCE_DATE_EPOCH`) in `/etc/buildinfo` (`edge-rootfs.bbclass`) on every image, and in the RAUC bundle manifest's `build` field (`RAUC_BUNDLE_BUILD`, `edge-bundle-common.inc`). |
+| 11.b — Build provenance | ✅ | `EDGE_BUILD_ID` (the build's wall-clock `DATETIME`; `SOURCE_DATE_EPOCH` is pinned for reproducibility) in `/etc/buildinfo` (`edge-rootfs.bbclass`) on every image, and in the RAUC bundle manifest's `build` field (`RAUC_BUNDLE_BUILD`, `edge-bundle-common.inc`). |
 | 11.c — Boot provenance | ✅ | On RZ/V2L the BL2 and U-Boot banners carry the boot marker (`EDGE_BOOT_VERSION` / `EDGE_BOOT_PROFILE` / `EDGE_BOOT_MACHINE`, TF-A and U-Boot bbappends); the Raspberry Pi 5 U-Boot carries no marker. `/etc/buildinfo` records the per-build id on every board. |
 
 ### 12. Secure updates
 
 | Control | Status | Implementation |
 |---|---|---|
-| 12.a — Signed OTA bundles | ✅ | RAUC bundle signed by `edge-fit-dev` keychain. |
+| 12.a — Signed OTA bundles | ✅ | RAUC bundle signed by its own signer certificate (`rauc-signer`), verified on the device against the RAUC CA (`/etc/rauc/ca.cert.pem`); separate from the FIT signing key. |
 | 12.b — Atomic install + rollback | ✅ | A/B slot architecture. |
 | 12.c — Update transport authenticity | ✅ | Two independent layers: the bundle signature is verified against the device keyring regardless of transport, and the transport itself is mutually authenticated — the device presents a client certificate and validates the server against its own CA. Both exercised in the same hardware-validated streaming install; signature verification happens over the stream, before any slot is written. |
 | 12.d — Update without user interruption | ✅ | RAUC install while running; reboot to flip slot. |
