@@ -33,9 +33,11 @@ if [ -n "$leak" ]; then
     printf 'commit-msg: local working path in the message:\n%s\n' "$leak" >&2
     rc=1
 fi
-# git's subject is the whole first paragraph, its lines joined by spaces
-subject=$(printf '%s\n' "$raw" | grep -v '^#' |
-    awk 'NF == 0 { if (s != "") exit; next } { s = (s == "" ? $0 : s " " $0) } END { print s }')
+# git's subject is the whole first paragraph, its lines joined by spaces.
+# '#' lines before it are skipped (template comments); within it they count,
+# as -m/-F and stored messages keep them.
+subject=$(printf '%s\n' "$raw" | tr -d '\r' |
+    awk 's == "" && (NF == 0 || /^#/) { next } NF == 0 { exit } { s = (s == "" ? $0 : s " " $0) } END { print s }')
 case "$subject" in
     'Revert "'*|'Merge '*|'fixup! '*|'squash! '*) ;;
     *)

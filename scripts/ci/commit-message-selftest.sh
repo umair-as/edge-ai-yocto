@@ -33,6 +33,31 @@ Body."
 case_ pass "short subject, blank line, long body" "docs: short
 
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+CR=$(printf '\r')
+case_ pass "CRLF message: short subject, long body" "docs: short$CR
+$CR
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx$CR"
+case_ pass "CRLF message with leading blank lines" "$CR
+$CR
+docs: short$CR
+$CR
+Body.$CR"
+case_ fail "long subject continued on a kept '#' line" "docs: short
+# xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+Body."
+case_ pass "editor template below a short subject" "docs: short
+
+Body.
+# Please enter the commit message for your changes. Lines starting
+# with '#' will be ignored, and an empty message aborts the commit.
+#
+# On branch fix/x"
+case_ pass "long template comment above a short subject" "# xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+docs: short
+
+Body."
 case_ pass "subject of exactly 72 characters" "fix(bsp/kernel): drop the passing CHECKPOINT_RESTORE exemption on RPi 5x
 
 Body."
