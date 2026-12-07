@@ -1,8 +1,8 @@
 # edge-observe: bounded activity capture by systemd unit
 
 A read-only eBPF capture of what a chosen set of processes does: program
-starts and exits, files they open, and TCP state changes, each labelled with
-the systemd unit (cgroup) it ran in. It runs for a fixed time, prints one line
+starts and exits (labelled with the systemd unit, the cgroup, they ran in),
+files they open, and TCP state changes. It runs for a fixed time, prints one line
 per event and a summary, and leaves nothing loaded afterwards.
 
 It hooks only kernel tracepoints (`sched_process_exec`, `sched_process_fork`,
@@ -60,7 +60,7 @@ Custom: `--seed COMM` (up to 8), `--port N` (up to 8), `--follow`, `--opens`,
        +4.775s TCP  192.0.2.10:22 -> 198.51.100.7:58172 CLOSE_WAIT -> LAST_ACK conn=#1
        +4.776s TCP  192.0.2.10:22 -> 198.51.100.7:58172 LAST_ACK -> CLOSE conn=#1
     # conn=#1 peer=198.51.100.7:58172 unit=sshd@54-18-192.0.2.10:22-198.51.100.7:58172.service duration=0.825s
-    # summary events=10 printed=10 drops=0 tracked=2 sessions=1 status=complete
+    # summary events=10 printed=10 drops=0 tracked=2 sessions=1 track_full=0 sock_full=0 sessions_lost=0 status=complete
 
 `sshd-session` ends in `session-c54.scope` because PAM moves the session into
 a logind scope after authentication. `unit=-` means the cgroup was already gone
@@ -70,7 +70,9 @@ when the event was printed.
 
 Exit 0 complete, 1 runtime failure, 2 bad usage, 3 load or attach failure
 (not root, or no kernel BTF), 4 incomplete: events were dropped
-(`drops=` in the summary), output hit `--max-events`, or the capture was
+(`drops=` in the summary), a tracking map filled (`track_full=`, 4096
+processes; `sock_full=`, 4096 sockets), more than 64 sessions arrived
+(`sessions_lost=`), output hit `--max-events`, or the capture was
 interrupted. Only exit 0 means the event list is the whole story.
 
 - Seeds match the 15-character command name, which a process can set itself:

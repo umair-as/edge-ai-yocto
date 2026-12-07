@@ -10,10 +10,20 @@
 
 #define TASK_RUNNING 0
 
+typedef struct {
+	int counter;
+} atomic_t;
+
+struct signal_struct {
+	atomic_t live;
+} __attribute__((preserve_access_index));
+
 struct task_struct {
 	int pid;
 	int tgid;
 	char comm[16];
+	__u64 start_time;
+	struct signal_struct *signal;
 } __attribute__((preserve_access_index));
 
 struct start_val {
@@ -23,8 +33,8 @@ struct start_val {
 
 struct {
 	__uint(type, BPF_MAP_TYPE_HASH);
-	__uint(max_entries, 1024);
-	__type(key, __u32);             /* tgid */
+	__uint(max_entries, 4096);
+	__type(key, __u32);             /* tgid; removed when the thread group ends */
 	__type(value, __u8);
 } targets SEC(".maps");
 
@@ -45,7 +55,7 @@ struct {
 struct {
 	__uint(type, BPF_MAP_TYPE_HASH);
 	__uint(max_entries, 1024);
-	__type(key, __u32);             /* tid */
+	__type(key, struct sw_key);
 	__type(value, struct sw_hist);
 } hists SEC(".maps");
 
@@ -64,6 +74,14 @@ static __always_inline void count(__u32 slot)
 
 	if (v)
 		__sync_fetch_and_add(v, 1);
+}
+
+static __always_inline void target(__u32 tgid)
+{
+	__u8 one = 1;
+
+	if (bpf_map_update_elem(&targets, &tgid, &one, BPF_ANY))
+		count(SW_ST_TARGET_FULL);
 }
 
 static __always_inline int targeted(struct task_struct *p)
@@ -120,12 +138,16 @@ int sw_switch(__u64 *ctx)
 {
 	struct task_struct *prev = (void *)ctx[1], *next = (void *)ctx[2];
 	unsigned int prev_state = (unsigned int)ctx[3];
+	int preempt = (int)ctx[0];
+	struct sw_key key = {};
 	struct start_val *sv;
 	struct sw_hist *h;
 	__u64 delta;
 	__u32 tid;
 
-	if (prev_state == TASK_RUNNING && targeted(prev))
+	/* A preempted task stays on the run queue even when it had already set a
+	 * sleeping state before schedule(). */
+	if ((preempt || prev_state == TASK_RUNNING) && targeted(prev))
 		mark(prev, 1);
 	if (!targeted(next))
 		return 0;
@@ -134,12 +156,14 @@ int sw_switch(__u64 *ctx)
 	if (!sv)
 		return 0;
 	delta = bpf_ktime_get_ns() - sv->ts;
-	h = bpf_map_lookup_elem(&hists, &tid);
+	key.tid = tid;
+	key.start_ns = BPF_CORE_READ(next, start_time);
+	h = bpf_map_lookup_elem(&hists, &key);
 	if (!h) {
-		if (bpf_map_update_elem(&hists, &tid, &zero, BPF_NOEXIST) &&
-		    !bpf_map_lookup_elem(&hists, &tid))
+		if (bpf_map_update_elem(&hists, &key, &zero, BPF_NOEXIST) &&
+		    !bpf_map_lookup_elem(&hists, &key))
 			count(SW_ST_HIST_FULL);
-		h = bpf_map_lookup_elem(&hists, &tid);
+		h = bpf_map_lookup_elem(&hists, &key);
 		if (!h)
 			goto out;
 		h->tid = tid;
@@ -166,14 +190,11 @@ int sw_exec(__u64 *ctx)
 {
 	struct task_struct *p = (void *)ctx[0];
 	char comm[SW_COMM_LEN] = {};
-	__u32 tgid;
-	__u8 one = 1;
 
 	BPF_CORE_READ_STR_INTO(&comm, p, comm);
 	if (!bpf_map_lookup_elem(&seeds, comm))
 		return 0;
-	tgid = BPF_CORE_READ(p, tgid);
-	bpf_map_update_elem(&targets, &tgid, &one, BPF_ANY);
+	target(BPF_CORE_READ(p, tgid));
 	return 0;
 }
 
@@ -181,13 +202,26 @@ SEC("tp_btf/sched_process_fork")
 int sw_fork(__u64 *ctx)
 {
 	struct task_struct *parent = (void *)ctx[0], *child = (void *)ctx[1];
-	__u32 tgid;
-	__u8 one = 1;
 
 	if (!targeted(parent))
 		return 0;
-	tgid = BPF_CORE_READ(child, tgid);
-	bpf_map_update_elem(&targets, &tgid, &one, BPF_ANY);
+	/* a new thread shares its parent's tgid, which is already a target */
+	target(BPF_CORE_READ(child, tgid));
+	return 0;
+}
+
+/* do_exit() decrements signal->live before this tracepoint: 0 means the last
+ * thread of the group is exiting, so the tgid stops being a target and a
+ * later process reusing it is not measured by mistake. */
+SEC("tp_btf/sched_process_exit")
+int sw_exit(__u64 *ctx)
+{
+	struct task_struct *p = (void *)ctx[0];
+	__u32 tid = BPF_CORE_READ(p, pid), tgid = BPF_CORE_READ(p, tgid);
+
+	bpf_map_delete_elem(&start, &tid);
+	if (BPF_CORE_READ(p, signal, live.counter) == 0)
+		bpf_map_delete_elem(&targets, &tgid);
 	return 0;
 }
 

@@ -69,7 +69,7 @@ FILES:${PN}-netguard = " \
     ${bindir}/edge-netguard-demo \
     ${datadir}/${BPN}/README-netguard.md \
 "
-RDEPENDS:${PN}-netguard = "bash systemd"
+RDEPENDS:${PN}-netguard = "bash bpftool systemd systemd-extra-utils"
 
 LICENSE:${PN}-observe = "MIT & GPL-2.0-only"
 FILES:${PN}-observe = " \
@@ -84,4 +84,4 @@ FILES:${PN}-schedwait = " \
     ${bindir}/edge-schedwait-validate \
     ${datadir}/${BPN}/README-schedwait.md \
 "
-RDEPENDS:${PN}-schedwait = "bash"
+RDEPENDS:${PN}-schedwait = "bash bpftool"

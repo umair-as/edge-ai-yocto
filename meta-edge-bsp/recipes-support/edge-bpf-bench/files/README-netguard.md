@@ -37,8 +37,9 @@ It prints the traffic scope, starts two loopback listeners (18080 allowed,
 18081 other) and proves both reachable, pins the allowlist, then shows inside a
 transient unit: 18080 connects, 18081 gets `EPERM`; outside the unit both still
 connect; a missing pin is reported as a setup failure. Each run uses its own pin
-directory and unit names, removes them on success, failure and Ctrl-C, and ends
-with one `RESULT:` line. Exit 0 all checks passed, 1 a check failed, 2 setup
+directory and unit names, removes them on success, failure and Ctrl-C, checks
+that no `netguard_connect4` program is still loaded (by name, so a second
+netguard user on the host fails it), and ends with one `RESULT:` line. Exit 0 all checks passed, 1 a check failed, 2 setup
 failure (no policy result), 130/143 interrupted. Other ports:
 `--allow-port N --other-port N`; a port already in use is a setup failure.
 

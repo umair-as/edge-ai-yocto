@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 /* edge-observe: bounded, read-only capture of what a set of processes does:
- * exec/exit, openat() paths, and TCP state changes, labelled by systemd unit.
- * Prints one line per event and a summary. Exit 0 complete, 1 runtime
- * failure, 2 bad usage, 3 attach failure, 4 incomplete (events dropped,
- * output truncated or interrupted). */
+ * exec/exit (labelled by systemd unit), openat() paths, and TCP state
+ * changes. Prints one line per event and a summary. Exit 0 complete, 1
+ * runtime failure, 2 bad usage, 3 attach failure, 4 incomplete (events
+ * dropped, a tracking map full, sessions or output truncated, or
+ * interrupted). */
 #define _GNU_SOURCE
 #include <dirent.h>
 #include <errno.h>
@@ -35,7 +36,7 @@ static const char *tcp_states[] = {
 static volatile sig_atomic_t stop;
 static __u64 t0_ns;
 static long printed, max_events = 2000;
-static int truncated;
+static int truncated, seed_failed, conns_lost;
 
 /* Incoming connections on a watched port, for the session summary. */
 struct conn {
@@ -81,7 +82,7 @@ static int match_ino(const char *p, const struct stat *st, int flag, struct FTW 
 }
 
 static struct { __u64 id; char name[256]; } cg_cache[256];
-static int ncg;
+static int ncg, cg_next;
 
 static const char *unit_of(__u64 cgid)
 {
@@ -98,13 +99,14 @@ static const char *unit_of(__u64 cgid)
 		return "-";       /* cgroup removed before the lookup */
 	base = strrchr(found, '/');
 	base = base ? base + 1 : found;
-	if (ncg < (int)(sizeof(cg_cache) / sizeof(cg_cache[0]))) {
-		cg_cache[ncg].id = cgid;
-		snprintf(cg_cache[ncg].name, sizeof(cg_cache[ncg].name), "%s", base);
-		return cg_cache[ncg++].name;
-	}
-	snprintf(cg_cache[0].name, sizeof(cg_cache[0].name), "%s", base);
-	return cg_cache[0].name;
+	/* full cache: overwrite the oldest entry, id and name together */
+	if (ncg < (int)(sizeof(cg_cache) / sizeof(cg_cache[0])))
+		i = ncg++;
+	else
+		i = cg_next++ % (int)(sizeof(cg_cache) / sizeof(cg_cache[0]));
+	cg_cache[i].id = cgid;
+	snprintf(cg_cache[i].name, sizeof(cg_cache[i].name), "%s", base);
+	return cg_cache[i].name;
 }
 
 /* Print an address; an IPv4-mapped IPv6 address prints as IPv4. */
@@ -136,8 +138,10 @@ static int note_conn(const struct obs_event *e, const char *peer)
 			break;
 	if ((e->newstate == 3 /* SYN_RECV */ || e->newstate == 1 /* ESTABLISHED */) &&
 	    i == nconns) {
-		if (nconns == MAX_CONNS)
+		if (nconns == MAX_CONNS) {
+			conns_lost++;
 			return 0;
+		}
 		conns[nconns].sk = e->sk;
 		conns[nconns].est_ns = e->ts_ns;
 		snprintf(conns[nconns].peer, sizeof(conns[nconns].peer), "%s", peer);
@@ -247,7 +251,12 @@ static int seed_running(int map_fd, char seeds[][OBS_COMM_LEN], int nseeds)
 			comm[strcspn(comm, "\n")] = '\0';
 			for (int i = 0; i < nseeds; i++)
 				if (!strncmp(comm, seeds[i], OBS_COMM_LEN)) {
-					bpf_map_update_elem(map_fd, &pid, &one, BPF_ANY);
+					if (bpf_map_update_elem(map_fd, &pid, &one, BPF_ANY)) {
+						fprintf(stderr, "edge-observe: cannot track pid %u: %s\n",
+							pid, strerror(errno));
+						seed_failed = 1;
+						continue;
+					}
 					printf("# tracking running pid=%u comm=%s\n", pid, comm);
 					n++;
 				}
@@ -285,6 +294,7 @@ int main(int argc, char **argv)
 	__u64 st[OBS_ST__MAX] = {}, deadline;
 	__u8 one = 1;
 	char *end;
+	long lv;
 
 	for (i = 1; i < argc; i++) {
 		const char *a = argv[i], *v = i + 1 < argc ? argv[i + 1] : NULL;
@@ -296,13 +306,16 @@ int main(int argc, char **argv)
 		} else if (!v) {
 			return usage();
 		} else if (!strcmp(a, "--duration")) {
-			duration = (int)strtol(v, &end, 10);
-			if (*end || duration < 1 || duration > MAX_DURATION)
+			errno = 0;
+			lv = strtol(v, &end, 10);
+			if (errno || end == v || *end || lv < 1 || lv > MAX_DURATION)
 				return usage();
+			duration = (int)lv;
 			i++;
 		} else if (!strcmp(a, "--max-events")) {
+			errno = 0;
 			max_events = strtol(v, &end, 10);
-			if (*end || max_events < 1)
+			if (errno || end == v || *end || max_events < 1)
 				return usage();
 			i++;
 		} else if (!strcmp(a, "--seed")) {
@@ -310,9 +323,11 @@ int main(int argc, char **argv)
 				return usage();
 			i++;
 		} else if (!strcmp(a, "--port")) {
-			long p = strtol(v, &end, 10);
+			long p;
 
-			if (*end || p < 1 || p > 65535 || nports >= MAX_PORTS)
+			errno = 0;
+			p = strtol(v, &end, 10);
+			if (errno || end == v || *end || p < 1 || p > 65535 || nports >= MAX_PORTS)
 				return usage();
 			watch_ports[nports++] = (__u16)p;
 			i++;
@@ -353,9 +368,17 @@ int main(int argc, char **argv)
 		goto out;
 	}
 	for (i = 0; i < nseeds; i++)
-		bpf_map__update_elem(skel->maps.seeds, seeds[i], OBS_COMM_LEN, &one, 1, BPF_ANY);
+		if (bpf_map__update_elem(skel->maps.seeds, seeds[i], OBS_COMM_LEN, &one, 1, BPF_ANY)) {
+			fprintf(stderr, "edge-observe: seed %s: %s\n", seeds[i], strerror(errno));
+			ret = 1;
+			goto out;
+		}
 	for (i = 0; i < nports; i++)
-		bpf_map__update_elem(skel->maps.ports, &watch_ports[i], 2, &one, 1, BPF_ANY);
+		if (bpf_map__update_elem(skel->maps.ports, &watch_ports[i], 2, &one, 1, BPF_ANY)) {
+			fprintf(stderr, "edge-observe: port %u: %s\n", watch_ports[i], strerror(errno));
+			ret = 1;
+			goto out;
+		}
 
 	printf("# edge-observe profile=%s duration=%ds follow=%d opens=%d seeds=", profile,
 	       duration, follow, opens);
@@ -365,15 +388,17 @@ int main(int argc, char **argv)
 	for (i = 0; i < nports; i++)
 		printf("%s%u", i ? "," : "", watch_ports[i]);
 	printf("\n");
-	if (nseeds)
-		seed_running(bpf_map__fd(skel->maps.tracked), seeds, nseeds);
 
+	/* Attach first, then add running processes: one that execs during the
+	 * /proc scan is caught by the exec hook instead of being missed. */
 	err = observe_bpf__attach(skel);
 	if (err) {
 		fprintf(stderr, "edge-observe: attach: %s\n", strerror(-err));
 		ret = 3;
 		goto out;
 	}
+	if (nseeds)
+		seed_running(bpf_map__fd(skel->maps.tracked), seeds, nseeds);
 	rb = ring_buffer__new(bpf_map__fd(skel->maps.events), on_event, NULL, NULL);
 	if (!rb) {
 		fprintf(stderr, "edge-observe: ring buffer: %s\n", strerror(errno));
@@ -412,14 +437,22 @@ int main(int argc, char **argv)
 			printf("# conn=#%d peer=%s unit=%s open-at-end\n", i + 1, conns[i].peer,
 			       conns[i].unit[0] ? conns[i].unit : "-");
 	}
-	printf("# summary events=%llu printed=%ld drops=%llu tracked=%llu sessions=%d status=%s\n",
-	       (unsigned long long)st[OBS_ST_EVENTS], printed,
-	       (unsigned long long)st[OBS_ST_DROPS], (unsigned long long)st[OBS_ST_TRACKED],
-	       nconns,
-	       ret ? "error" : stop ? "interrupted" :
-	       st[OBS_ST_DROPS] || truncated ? "incomplete" : "complete");
-	if (!ret && (stop || st[OBS_ST_DROPS] || truncated))
-		ret = 4;
+	{
+		int lost = st[OBS_ST_DROPS] || st[OBS_ST_TRACK_FULL] || st[OBS_ST_SOCK_FULL] ||
+			   truncated || seed_failed || conns_lost;
+
+		printf("# summary events=%llu printed=%ld drops=%llu tracked=%llu sessions=%d "
+		       "track_full=%llu sock_full=%llu sessions_lost=%d status=%s\n",
+		       (unsigned long long)st[OBS_ST_EVENTS], printed,
+		       (unsigned long long)st[OBS_ST_DROPS], (unsigned long long)st[OBS_ST_TRACKED],
+		       nconns, (unsigned long long)st[OBS_ST_TRACK_FULL] + (unsigned long long)seed_failed,
+		       (unsigned long long)st[OBS_ST_SOCK_FULL], conns_lost,
+		       ret ? "error" : stop ? "interrupted" : lost ? "incomplete" : "complete");
+		if (fflush(stdout) || ferror(stdout))
+			ret = 1;
+		if (!ret && (stop || lost))
+			ret = 4;
+	}
 out:
 	ring_buffer__free(rb);
 	observe_bpf__destroy(skel);

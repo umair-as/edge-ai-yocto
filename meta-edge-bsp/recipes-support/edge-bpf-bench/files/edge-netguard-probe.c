@@ -69,15 +69,22 @@ static int pin_in_effect(const char *pin)
 int main(int argc, char **argv)
 {
 	struct sockaddr_in sa = { .sin_family = AF_INET };
-	int fd, one = 1;
+	int fd, one = 1, err;
+	long port = 0;
+	char *end = NULL;
 
+	if (argc == 4 || argc == 6) {
+		errno = 0;
+		port = strtol(argv[3], &end, 10);
+	}
 	if ((argc != 4 && argc != 6) || inet_pton(AF_INET, argv[2], &sa.sin_addr) != 1 ||
+	    errno || !end || *end || end == argv[3] || port < 1 || port > 65535 ||
 	    (argc == 6 && strcmp(argv[4], "--require"))) {
 		fprintf(stderr, "usage: edge-netguard-probe connect A.B.C.D PORT [--require PIN]\n"
 				"       edge-netguard-probe listen A.B.C.D PORT\n");
 		return 2;
 	}
-	sa.sin_port = htons((unsigned short)atoi(argv[3]));
+	sa.sin_port = htons((unsigned short)port);
 	if (!strcmp(argv[1], "connect")) {
 		if (argc == 6 && !pin_in_effect(argv[5]))
 			return 3;
@@ -90,8 +97,9 @@ int main(int argc, char **argv)
 			printf("connect %s:%s: connected\n", argv[2], argv[3]);
 			return 0;
 		}
-		printf("connect %s:%s: errno=%d (%s)\n", argv[2], argv[3], errno, strerror(errno));
-		return errno == EPERM ? 13 : 1;
+		err = errno;
+		printf("connect %s:%s: errno=%d (%s)\n", argv[2], argv[3], err, strerror(err));
+		return err == EPERM ? 13 : 1;
 	}
 	if (!strcmp(argv[1], "listen") && argc == 4) {
 		fd = socket(AF_INET, SOCK_STREAM, 0);

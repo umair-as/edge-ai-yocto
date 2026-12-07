@@ -59,6 +59,11 @@ each other.
 Exit 0 complete, 1 runtime failure, 2 bad usage, 3 load or attach failure
 (not root, or no kernel BTF), 4 incomplete (a map filled, the run was
 interrupted, or the command was still running at the limit), 5 the command
-exited non-zero. Up to 1024 threads and 4096 pending wakeups are tracked; a
-full map is counted in the summary line. Nothing is pinned: after exit,
-`bpftool prog show` lists no `sw_*` programs.
+exited non-zero. Up to 1024 threads, 4096 processes and 4096 pending wakeups
+are tracked; a full map is counted in the summary line. A thread is its tid
+and start time, so a reused tid gets its own row. The command runs in its own
+process group: at the limit, or when the command exits and leaves processes
+behind, the group gets SIGTERM and, 2 s later, SIGKILL. Nothing is pinned:
+after exit, `bpftool prog show` lists no `sw_*` programs;
+`edge-schedwait-validate` checks that by name, so a second `edge-schedwait`
+running at the same time fails it.

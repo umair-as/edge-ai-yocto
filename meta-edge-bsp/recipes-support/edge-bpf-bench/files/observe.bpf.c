@@ -29,10 +29,18 @@ struct trace_event_raw_sched_process_exec {
 	int old_pid;
 } __attribute__((preserve_access_index));
 
-struct trace_event_raw_sched_process_fork {
-	struct trace_entry ent;
-	int parent_pid;
-	int child_pid;
+typedef struct {
+	int counter;
+} atomic_t;
+
+struct signal_struct {
+	atomic_t live;
+} __attribute__((preserve_access_index));
+
+struct task_struct {
+	int pid;
+	int tgid;
+	struct signal_struct *signal;
 } __attribute__((preserve_access_index));
 
 struct trace_event_raw_inet_sock_set_state {
@@ -73,17 +81,19 @@ struct {
 	__type(value, __u8);
 } ports SEC(".maps");
 
+/* Plain hash maps: a full map fails the insert, which is counted and makes
+ * the capture incomplete; an LRU map would evict an entry silently. */
 struct {
-	__uint(type, BPF_MAP_TYPE_LRU_HASH);
+	__uint(type, BPF_MAP_TYPE_HASH);
 	__uint(max_entries, 4096);
-	__type(key, __u32);
+	__type(key, __u32);             /* tgid; removed when the thread group ends */
 	__type(value, __u8);
 } tracked SEC(".maps");
 
 struct {
-	__uint(type, BPF_MAP_TYPE_LRU_HASH);
-	__uint(max_entries, 1024);
-	__type(key, __u64);
+	__uint(type, BPF_MAP_TYPE_HASH);
+	__uint(max_entries, 4096);
+	__type(key, __u64);             /* socket; removed at TCP_CLOSE */
 	__type(value, __u8);
 } socks SEC(".maps");
 
@@ -141,8 +151,12 @@ static __always_inline void track(__u32 tgid)
 {
 	__u8 one = 1;
 
+	if (is_tracked(tgid))
+		return;
 	if (bpf_map_update_elem(&tracked, &tgid, &one, BPF_NOEXIST) == 0)
 		count(OBS_ST_TRACKED);
+	else if (!is_tracked(tgid))
+		count(OBS_ST_TRACK_FULL);
 }
 
 SEC("tracepoint/sched/sched_process_exec")
@@ -171,29 +185,44 @@ int obs_exec(struct trace_event_raw_sched_process_exec *ctx)
 	return 0;
 }
 
-SEC("tracepoint/sched/sched_process_fork")
-int obs_fork(struct trace_event_raw_sched_process_fork *ctx)
+/* BTF-typed, to read the child task: a new thread shares the parent's tgid
+ * and adds nothing to track; only a new process does. */
+SEC("tp_btf/sched_process_fork")
+int obs_fork(__u64 *ctx)
 {
+	struct task_struct *child = (void *)ctx[1];
 	__u32 parent = bpf_get_current_pid_tgid() >> 32;
+	__u32 tgid;
 
-	if ((cfg_flags & OBS_CFG_FOLLOW) && is_tracked(parent))
-		track((__u32)BPF_CORE_READ(ctx, child_pid));
+	if (!(cfg_flags & OBS_CFG_FOLLOW) || !is_tracked(parent))
+		return 0;
+	tgid = BPF_CORE_READ(child, tgid);
+	if (tgid != parent)
+		track(tgid);
 	return 0;
 }
 
+/* EXIT is reported when the leader exits. do_exit() decrements signal->live
+ * before this tracepoint, so 0 means the last thread is exiting: only then is
+ * the tgid dropped, keeping surviving threads tracked and a later process
+ * reusing the tgid untracked. */
 SEC("tracepoint/sched/sched_process_exit")
 int obs_exit(void *ctx)
 {
+	struct task_struct *task = (void *)bpf_get_current_task();
 	__u64 id = bpf_get_current_pid_tgid();
 	__u32 tgid = id >> 32;
 	struct obs_event *e;
 
-	if ((__u32)id != tgid || !is_tracked(tgid))
+	if (!is_tracked(tgid))
 		return 0;
-	bpf_map_delete_elem(&tracked, &tgid);
-	e = start(OBS_EXIT);
-	if (e)
-		submit(e);
+	if ((__u32)id == tgid) {
+		e = start(OBS_EXIT);
+		if (e)
+			submit(e);
+	}
+	if (BPF_CORE_READ(task, signal, live.counter) == 0)
+		bpf_map_delete_elem(&tracked, &tgid);
 	return 0;
 }
 
@@ -232,7 +261,8 @@ int obs_tcp(struct trace_event_raw_inet_sock_set_state *ctx)
 	} else if (bpf_map_lookup_elem(&socks, &sk)) {
 		/* socket a tracked process opened */
 	} else if (newstate == TCP_SYN_SENT && is_tracked(tgid)) {
-		bpf_map_update_elem(&socks, &sk, &one, BPF_ANY);
+		if (bpf_map_update_elem(&socks, &sk, &one, BPF_ANY))
+			count(OBS_ST_SOCK_FULL);
 	} else {
 		return 0;
 	}

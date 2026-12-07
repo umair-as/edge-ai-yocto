@@ -57,17 +57,18 @@ cleanup
 HOG=
 
 # The kernel frees the programs asynchronously after edge-schedwait exits.
+# The check is by name, so another edge-schedwait running on the host also
+# fails it.
 left=
-if command -v bpftool >/dev/null; then
-    for _ in 1 2 3 4 5 6 7 8 9 10; do
-        left=
-        for prog in sw_wakeup sw_wakeup_new sw_switch sw_exec sw_fork; do
-            [ -n "$(bpftool prog show name "$prog")" ] && left="$left $prog"
-        done
-        [ -z "$left" ] && break
-        sleep 0.2
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    progs=$(bpftool -j prog show) || { echo "RESULT: FAIL bpftool prog show failed" >&2; exit 1; }
+    left=
+    for prog in sw_wakeup sw_wakeup_new sw_switch sw_exec sw_fork sw_exit; do
+        case $progs in *"\"name\":\"$prog\""*) left="$left $prog" ;; esac
     done
-fi
+    [ -z "$left" ] && break
+    sleep 0.2
+done
 if [ -n "$left" ]; then
     echo "RESULT: FAIL programs left loaded after edge-schedwait exited:$left"
     exit 1
