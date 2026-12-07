@@ -1,8 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# Commit-message trailer and leak check (AGENTS.md "AI attribution").
+# Commit-message check (AGENTS.md "AI attribution", "Commit style").
 #
-#   check-commit-trailers.sh <message-file>
+#   check-commit-message.sh <message-file>
 #
 # Refuses: a Co-Authored-By line naming an AI tool; a local working path
 # (scratch/, a /home/<user>/ path; /home/devel/ is the device's own user);
@@ -11,7 +11,7 @@
 # Used by the commit-msg git hook and, per commit, by scripts/ci/repo-lint.sh.
 set -u
 
-msg=${1:?usage: check-commit-trailers.sh <message-file>}
+msg=${1:?usage: check-commit-message.sh <message-file>}
 AI_COAUTHOR='^co-authored-by:.*(claude|anthropic|codex|openai|copilot|kiro|gemini|cursor)'
 
 # A commit -v message carries the diff below the scissors line, which git

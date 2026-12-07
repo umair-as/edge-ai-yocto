@@ -34,9 +34,9 @@ repos:
         # No files/types filter and no exclude: a key can land under any
         # name, so every staged path gets looked at.
 
-      - id: commit-trailers
-        name: no AI co-author, no local paths in the message
-        entry: scripts/hooks/check-commit-trailers.sh
+      - id: commit-message
+        name: no AI co-author, no local paths, subject at most 72 chars
+        entry: scripts/hooks/check-commit-message.sh
         language: script
         stages: [commit-msg]
 
