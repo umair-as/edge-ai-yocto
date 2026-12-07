@@ -1,7 +1,7 @@
-SUMMARY     = "eBPF bench tools: per-service IPv4 TCP egress allowlist demo"
-DESCRIPTION = "Installs edge-netguard: a cgroup/connect4 program embedded in a \
-libbpf loader that pins it for systemd BPFProgram=, a probe that checks the \
-policy is in effect, and a self-cleaning demo driver with its README."
+SUMMARY     = "eBPF bench tools: per-service egress allowlist and activity capture"
+DESCRIPTION = "edge-netguard pins a cgroup/connect4 allowlist for systemd BPFProgram=, \
+with a probe and a self-cleaning demo; edge-observe is a bounded, read-only \
+tracepoint capture of process, file and TCP activity by systemd unit."
 HOMEPAGE    = "https://github.com/umair-as/edge-ai-yocto"
 SECTION     = "devel"
 LICENSE     = "MIT & GPL-2.0-only"
@@ -14,6 +14,10 @@ SRC_URI = " \
     file://edge-netguard-probe.c \
     file://edge-netguard-demo \
     file://README-netguard.md \
+    file://observe.h \
+    file://observe.bpf.c \
+    file://edge-observe.c \
+    file://README-observe.md \
 "
 
 DEPENDS = "clang-native bpftool-native libbpf"
@@ -33,15 +37,19 @@ do_compile() {
     ${STAGING_SBINDIR_NATIVE}/bpftool gen skeleton ${B}/netguard.bpf.o name netguard_bpf > ${B}/netguard.skel.h
     ${CC} ${CFLAGS} -I${B} ${S}/edge-netguard-ctl.c -o ${B}/edge-netguard-ctl ${LDFLAGS} -lbpf
     ${CC} ${CFLAGS} ${S}/edge-netguard-probe.c -o ${B}/edge-netguard-probe ${LDFLAGS} -lbpf
+    ${STAGING_BINDIR_NATIVE}/clang ${BPF_CFLAGS} -c ${S}/observe.bpf.c -o ${B}/observe.bpf.o
+    ${STAGING_SBINDIR_NATIVE}/bpftool gen skeleton ${B}/observe.bpf.o name observe_bpf > ${B}/observe.skel.h
+    ${CC} ${CFLAGS} -I${B} ${S}/edge-observe.c -o ${B}/edge-observe ${LDFLAGS} -lbpf
 }
 
 do_install() {
     install -d ${D}${bindir} ${D}${datadir}/${BPN}
     install -m 0755 ${B}/edge-netguard-ctl ${B}/edge-netguard-probe ${S}/edge-netguard-demo ${D}${bindir}/
-    install -m 0644 ${S}/README-netguard.md ${D}${datadir}/${BPN}/
+    install -m 0755 ${B}/edge-observe ${D}${bindir}/
+    install -m 0644 ${S}/README-netguard.md ${S}/README-observe.md ${D}${datadir}/${BPN}/
 }
 
-PACKAGES =+ "${PN}-netguard"
+PACKAGES =+ "${PN}-netguard ${PN}-observe"
 LICENSE:${PN}-netguard = "MIT & GPL-2.0-only"
 FILES:${PN}-netguard = " \
     ${bindir}/edge-netguard-ctl \
@@ -50,3 +58,9 @@ FILES:${PN}-netguard = " \
     ${datadir}/${BPN}/README-netguard.md \
 "
 RDEPENDS:${PN}-netguard = "bash systemd"
+
+LICENSE:${PN}-observe = "MIT & GPL-2.0-only"
+FILES:${PN}-observe = " \
+    ${bindir}/edge-observe \
+    ${datadir}/${BPN}/README-observe.md \
+"

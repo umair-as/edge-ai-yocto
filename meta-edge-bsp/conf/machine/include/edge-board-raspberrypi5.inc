@@ -102,8 +102,6 @@ EDGE_MACHINE_EXTRA_INSTALL ?= "linux-firmware-rpidistro-bcm43455 bluez-firmware-
 # TPM2 command-line tools (tpm2-tools, tpm-ops) for bench inspection; the
 # TSS itself comes with systemd's tpm2 support (kas/tpm.yml).
 EDGE_MACHINE_DEV_INSTALL = "tpm2-tools tpm-ops"
-# eBPF bench demos, installed in dev images with BPF=1.
-EDGE_MACHINE_BPF_INSTALL = "edge-bpf-bench-netguard"
 # EEPROM and FAT boot-file updaters, installed with BOOTLOADER_UPDATE=1.
 EDGE_MACHINE_BOOTLOADER_UPDATE_INSTALL = "rpi-eeprom edge-rpi-eeprom edge-rpi-bootfiles-update"
 

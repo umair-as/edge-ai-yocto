@@ -1,7 +1,7 @@
 SUMMARY     = "eBPF / CO-RE lab userspace tooling"
 DESCRIPTION = "bpftool for BTF inspection and BPF program/map introspection, \
-and the libbpf runtime that CO-RE skeleton loaders link against; pairs with \
-the kernel BTF enabled by EDGE_ENABLE_BTF_CORE_DEV."
+the libbpf runtime that CO-RE skeleton loaders link against, and the eBPF \
+bench demos; pairs with the kernel BTF enabled by EDGE_ENABLE_BTF_CORE_DEV."
 HOMEPAGE    = "https://github.com/umair-as/edge-ai-yocto"
 SECTION     = "devel"
 LICENSE     = "MIT"
@@ -16,4 +16,6 @@ inherit packagegroup
 RDEPENDS:${PN} = " \
     bpftool \
     libbpf \
+    edge-bpf-bench-netguard \
+    edge-bpf-bench-observe \
 "
