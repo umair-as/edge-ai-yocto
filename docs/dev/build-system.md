@@ -16,8 +16,6 @@ kas/base.yml : kas/machines/<BOARD>.yml : <flag fragments> : kas/boot/<LAYOUT>.y
   the Makefile maps each flag to its file, and `make help` prints each
   fragment's first comment line. Adding a flag is one table entry plus its
   fragment.
-- `ACCEL=<name>` adds `kas/accel/<name>.yml` on top of the machine's own
-  accelerator.
 - `kas/local.yml` (gitignored, template `kas/local.yml.example`) is appended
   last when it exists. It carries host settings — cache paths, parallelism,
   credentials — and never selects the board.

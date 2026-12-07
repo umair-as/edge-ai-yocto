@@ -49,11 +49,14 @@ make clean-lock           # remove a stale build/bitbake.lock
 Capability toggles are **make flags, not shell environment**:
 
 ```bash
-make dev ACCEL=drpai-v2l         # select an accelerator stack
 make dev JTAG=1 BPF=1            # flags compose freely
 make dev LAYOUT=emmc             # GPT + systemd-repart eMMC layout (remembered per build dir)
 make bundle IMAGE=prod           # bundle the prod image at the prod tier
 ```
+
+The accelerator needs no flag: each board's machine fragment composes its
+own (`kas/machines/<board>.yml` → `kas/accel/<name>.yml`), and an image without
+one is a parse error.
 
 Full flag and setting catalogue: `make help`; the mechanics are in
 [docs/dev/build-system.md](docs/dev/build-system.md). A bare `EDGE_*=1`
