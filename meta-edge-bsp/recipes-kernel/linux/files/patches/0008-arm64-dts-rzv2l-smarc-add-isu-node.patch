@@ -1,5 +1,5 @@
 From 3f9c1a7be4d2058c6e1f0a93b7d4c5e80a16f2d4 Mon Sep 17 00:00:00 2001
-From: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+From: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 Date: Fri, 26 Jun 2026 00:00:00 +0200
 Subject: [PATCH] arm64: dts: rzv2l-smarc: add ISU (Image Scaling Unit) node
 
@@ -21,7 +21,7 @@ interrupt assignment is confirmed against the RZ/V2L hardware manual
 (VSPD=149 and DU=152 anchors match the in-tree dtsi).
 
 Upstream-Status: Inappropriate [board-specific configuration]
-Signed-off-by: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+Signed-off-by: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 ---
  .../boot/dts/renesas/r9a07g054l2-smarc.dts    | 22 +++++++++++++++++++
  1 file changed, 22 insertions(+)

@@ -1,0 +1,78 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 14:25:10 +0100
+Subject: [PATCH] meta-rz-bsp: add whitespace around four assignments
+
+BitBake warns at parse time about an assignment without whitespace on
+both sides of the operator (lib/bb/parse/parse_py/ConfHandler.py):
+
+  flash-writer.bb:2 has a lack of whitespace around the assignment:
+  'LICENSE="BSD-3-Clause"'
+
+Four meta-rz-bsp recipes trigger it: flash-writer.bb, firmware-pack.bb,
+u-boot_2023.10.bb and u-boot_2024.07.bb. Every parse of a build that
+includes the layer prints the four warnings, whichever machine is
+selected.
+
+Add the spaces. The assigned values are unchanged.
+
+Upstream-Status: Pending
+---
+ meta-rz-bsp/recipes-bsp/flash-writer/flash-writer.bb        | 2 +-
+ meta-rz-bsp/recipes-bsp/trusted-firmware-a/firmware-pack.bb | 2 +-
+ meta-rz-bsp/recipes-bsp/u-boot/u-boot_2023.10.bb            | 2 +-
+ meta-rz-bsp/recipes-bsp/u-boot/u-boot_2024.07.bb            | 2 +-
+ 4 files changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/meta-rz-bsp/recipes-bsp/flash-writer/flash-writer.bb b/meta-rz-bsp/recipes-bsp/flash-writer/flash-writer.bb
+index e8f6625b7..dea17dc6a 100644
+--- a/meta-rz-bsp/recipes-bsp/flash-writer/flash-writer.bb
++++ b/meta-rz-bsp/recipes-bsp/flash-writer/flash-writer.bb
+@@ -1,5 +1,5 @@
+ LIC_FILES_CHKSUM:rzg2l-family = "file://LICENSE.md;md5=1fb5dca04b27614d6d04abca6f103d8d"
+-LICENSE="BSD-3-Clause"
++LICENSE = "BSD-3-Clause"
+ 
+ LIC_FILES_CHKSUM ?= "file://${COMMON_LICENSE_DIR}/BSD-3-Clause;md5=550794465ba0ec5312d6919e203a55f9"
+ 
+diff --git a/meta-rz-bsp/recipes-bsp/trusted-firmware-a/firmware-pack.bb b/meta-rz-bsp/recipes-bsp/trusted-firmware-a/firmware-pack.bb
+index 6064d8a45..23bb17b57 100644
+--- a/meta-rz-bsp/recipes-bsp/trusted-firmware-a/firmware-pack.bb
++++ b/meta-rz-bsp/recipes-bsp/trusted-firmware-a/firmware-pack.bb
+@@ -11,7 +11,7 @@ DEPENDS = "trusted-firmware-a u-boot"
+ DEPENDS:append = " bptool-native"
+ DEPENDS:append:rzt2h-family = " parameter-block-generator-native"
+ 
+-SYSROOT_TFA="${RECIPE_SYSROOT}/firmware"
++SYSROOT_TFA = "${RECIPE_SYSROOT}/firmware"
+ 
+ do_configure[noexec] = "1"
+ do_compile () {
+diff --git a/meta-rz-bsp/recipes-bsp/u-boot/u-boot_2023.10.bb b/meta-rz-bsp/recipes-bsp/u-boot/u-boot_2023.10.bb
+index f9a017c68..dfdb77ee1 100644
+--- a/meta-rz-bsp/recipes-bsp/u-boot/u-boot_2023.10.bb
++++ b/meta-rz-bsp/recipes-bsp/u-boot/u-boot_2023.10.bb
+@@ -6,6 +6,6 @@ UBOOT_URI = "git://github.com/renesas-rz/renesas-u-boot-cip.git;protocol=https"
+ UBOOT_BRANCH = "v2023.10/rzg3e"
+ UBOOT_REV ?= "b62f152cc83a6519c0e6cd24b62d922ce956d04a"
+ 
+-PV="2023.10+git${SRCPV}"
++PV = "2023.10+git${SRCPV}"
+ 
+ LIC_FILES_CHKSUM = "file://Licenses/README;md5=2ca5f2c35c8cc335f0a19756634782f1"
+diff --git a/meta-rz-bsp/recipes-bsp/u-boot/u-boot_2024.07.bb b/meta-rz-bsp/recipes-bsp/u-boot/u-boot_2024.07.bb
+index b78e63f03..67161daeb 100644
+--- a/meta-rz-bsp/recipes-bsp/u-boot/u-boot_2024.07.bb
++++ b/meta-rz-bsp/recipes-bsp/u-boot/u-boot_2024.07.bb
+@@ -10,7 +10,7 @@ UBOOT_REV:rzg3s-family = "4eebfbaa4e61f8d3fa0e44ae59449213ffee981c"
+ UBOOT_REV:rzt2h-family = "b39b4cf21a79b8b02bdbe5633cc9d469f6f1cf00"
+ UBOOT_REV:rzv2n-family = "bcf29d98547d448776573abe643ecbdcbaa44b7d"
+ 
+-PV="2024.07+git${SRCPV}"
++PV = "2024.07+git${SRCPV}"
+ 
+ LIC_FILES_CHKSUM = "file://Licenses/README;md5=2ca5f2c35c8cc335f0a19756634782f1"
+ 
+-- 
+2.43.0
+

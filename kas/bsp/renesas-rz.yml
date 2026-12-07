@@ -35,14 +35,19 @@ repos:
       wic-layout:
         repo: edge-ai-yocto
         path: kas/patches/meta-renesas/0001-meta-rz-bsp-move-wic-wks-into-files-wic.patch
+      # Four recipes assign without whitespace around '=', which BitBake
+      # warns about on every parse. A bbappend cannot change the parse of
+      # the recipe it appends to.
+      assign-whitespace:
+        repo: edge-ai-yocto
+        path: kas/patches/meta-renesas/0002-meta-rz-bsp-add-whitespace-around-four-assignments.patch
     layers:
       meta-rz-bsp:
       meta-rz-distro:
     # The rest of the port is in-layer: LAYERSERIES_COMPAT in
     # meta-edge-bsp/conf/layer.conf, and the S = "${WORKDIR}/git" rejection
     # in per-recipe bbappends (u-boot_2024.07, trusted-firmware-a_%,
-    # bptool-native). The u-boot_2024.07.bb whitespace warning is parser
-    # noise.
+    # bptool-native).
 
 local_conf_header:
   bbmask_deferred_scarthgap_skew: |

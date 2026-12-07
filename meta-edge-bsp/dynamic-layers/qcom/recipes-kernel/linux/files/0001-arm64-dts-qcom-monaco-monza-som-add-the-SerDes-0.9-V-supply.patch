@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+From: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 Date: Thu, 12 Nov 2026 16:30:00 +0100
 Subject: [PATCH] arm64: dts: qcom: monaco-monza-som: add the SerDes 0.9 V
  supply

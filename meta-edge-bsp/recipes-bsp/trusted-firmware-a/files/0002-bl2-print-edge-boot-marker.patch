@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+From: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 Date: Fri, 17 Apr 2026 10:00:00 +0100
 Subject: [PATCH] rz/common/bl2: print the EDGE boot marker during platform setup
 
@@ -11,7 +11,7 @@ compiles away with no overhead.
 
 Upstream-Status: Inappropriate [local build identification only]
 
-Signed-off-by: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+Signed-off-by: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 ---
  plat/renesas/rz/common/bl2_plat_setup.c | 3 +++
  1 file changed, 3 insertions(+)

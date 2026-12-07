@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+From: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 Date: Sun, 15 Mar 2026 17:19:58 +0100
 Subject: [PATCH] rzg2l: ft_board_setup: add ethernet FDT fixup and KASLR seed
 
@@ -20,7 +20,7 @@ the FIT image loading path. Implement the board-setup hooks:
    (CONFIG_DM_RNG + CONFIG_RNG_OPTEE) and writes them to
    /chosen/kaslr-seed so the kernel can enable ASLR at boot.
 
-Signed-off-by: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+Signed-off-by: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 ---
  board/renesas/rcar-common/common.c | 39 +++++++++++++++++++++++++++++++++++++
  configs/smarc-rzv2l_defconfig      |  3 +++

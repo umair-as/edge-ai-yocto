@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+From: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 Date: Tue, 16 Jun 2026 10:50:00 +0000
 Subject: [PATCH] plat-rz: hw_rng_tsip: cast memcpy destination back to void *
 
@@ -10,7 +10,7 @@ void * destination argument under -Werror=int-conversion. Wrap the integer
 arithmetic in (void *) so the cast back to a pointer is explicit at the call
 site.
 
-Signed-off-by: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+Signed-off-by: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 ---
  core/arch/arm/plat-rz/common/hw_rng_tsip.c | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)

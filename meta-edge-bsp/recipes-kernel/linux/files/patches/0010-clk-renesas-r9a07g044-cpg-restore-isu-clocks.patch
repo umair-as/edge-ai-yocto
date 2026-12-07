@@ -1,5 +1,5 @@
 From 1d2ca41a19cfb89363931ec8f0c0cdb23dd5242d Mon Sep 17 00:00:00 2001
-From: Umair Ahmed Shah <umairahmedshah@hotmail.com>
+From: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
 Date: Thu, 16 Jul 2026 21:22:02 +0200
 Subject: [PATCH 10/10] clk: renesas: r9a07g044-cpg: restore ISU module clocks
  and resets
