@@ -49,7 +49,8 @@ edge_suite_preamble() {
 #
 # Runtime environment:
 #   EDGE_CHECK_IDS="glob ..."   run only matching check ids (e.g. "accel.* net.*");
-#                               a selection matching nothing exits 2
+#                               a selection matching nothing exits 2; one whose
+#                               checks were all skipped exits 3 (nothing verified)
 #   EDGE_CHECK_RESULTS=<file>   also append "<id>\t<STATUS>\t<message>" per verdict
 #   EDGE_CHECKS_SOURCE_ONLY=1   define everything, run nothing (host tests)
 #   --list                      print "<id> <tier> <title>" and exit
@@ -276,6 +277,10 @@ edge_main() {
     printf "\n${C_BLUE}==================== summary ====================${C_RESET}\n"
     printf "  ${C_GREEN}PASS:${C_RESET} %d   ${C_YELLOW}WARN:${C_RESET} %d   ${C_RED}FAIL:${C_RESET} %d\n" \
         "${PASS_COUNT}" "${WARN_COUNT}" "${FAIL_COUNT}"
+    if [ ${#EDGE_SKIPPED[@]} -eq "${ran}" ]; then
+        echo "every selected check was skipped; nothing was verified" >&2
+        return 3
+    fi
     [ "${FAIL_COUNT}" -eq 0 ]
 }
 

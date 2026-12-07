@@ -334,6 +334,11 @@ t.noprobe	SKIP	no probe for capability 'unprobed'"
     eq "capabilities file adds to probes (exit)" "$rc" 1
     eq "capabilities file adds to probes" "$(printf '%s\n' "$out" | grep -E '^  (t\.|PASS |WARN |FAIL )' | tr '\n' ';')" \
         "  PASS  core ok;  WARN  on ran;  FAIL  off ran;  WARN  on ran;"
+    out=$(EDGE_CHECKS_DIR=$T/nocaps EDGE_CHECK_IDS='t.off t.noprobe' edge_main 2>&1); rc=$?
+    eq "all selected skipped exits 3" "$rc/$(printf '%s\n' "$out" | tail -1)" \
+        "3/every selected check was skipped; nothing was verified"
+    out=$(EDGE_CHECKS_DIR=$T/nocaps EDGE_CHECK_IDS='t.off t.core' edge_main 2>&1); rc=$?
+    eq "one check ran beside a skip exits 0" "$rc" 0
     out=$(EDGE_CHECK_IDS='nothing.*' edge_main 2>&1); rc=$?
     eq "empty selection exits 2" "$rc/$out" "2/no check id matches EDGE_CHECK_IDS='nothing.*' (--list shows them)"
     # A pattern that matches file names in the cwd still matches ids only.
