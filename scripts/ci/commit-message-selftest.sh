@@ -26,6 +26,13 @@ OK='Signed-off-by: Jane Doe <jane@example.invalid>'
 case_ pass "no trailers" "fix(bsp): do a thing
 
 Body."
+case_ fail "long subject wrapped over two lines" "docs: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+
+Body."
+case_ pass "short subject, blank line, long body" "docs: short
+
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 case_ pass "subject of exactly 72 characters" "fix(bsp/kernel): drop the passing CHECKPOINT_RESTORE exemption on RPi 5x
 
 Body."
