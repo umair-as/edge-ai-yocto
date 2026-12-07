@@ -3,7 +3,8 @@
 # Checks that edge-schedwait sees run-queue wait: a nice-19 sleeper on one
 # CPU, measured alone and then beside a nice-0 CPU hog on the same CPU.
 # Pass: alone median <= 64 us and contended median >= 1024 us (bucket upper
-# bounds). Run as root. Exit 0 pass, 1 fail, 2 bad usage or setup failure.
+# bounds), and no sw_* program left loaded afterwards. Run as root.
+# Exit 0 pass, 1 fail, 2 bad usage or setup failure.
 set -u
 
 CPU=$(($(nproc) - 1))
@@ -54,6 +55,23 @@ kill -0 "$HOG" 2>/dev/null || { echo "CPU hog did not start" >&2; exit 2; }
 contended=$(measure "sleeper beside a CPU hog") || exit 2
 cleanup
 HOG=
+
+# The kernel frees the programs asynchronously after edge-schedwait exits.
+left=
+if command -v bpftool >/dev/null; then
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        left=
+        for prog in sw_wakeup sw_wakeup_new sw_switch sw_exec sw_fork; do
+            [ -n "$(bpftool prog show name "$prog")" ] && left="$left $prog"
+        done
+        [ -z "$left" ] && break
+        sleep 0.2
+    done
+fi
+if [ -n "$left" ]; then
+    echo "RESULT: FAIL programs left loaded after edge-schedwait exited:$left"
+    exit 1
+fi
 
 if [ -z "$alone" ] || [ -z "$contended" ]; then
     echo "no samples" >&2

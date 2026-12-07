@@ -70,12 +70,22 @@ cleanup() {
     [ -e "$PIN_DIR" ] && { edge-netguard-ctl unload "$PIN_DIR" || failures=$((failures + 1)); }
     [ -e "$PIN_DIR" ] && left="$left $PIN_DIR"
     left="$left $(systemctl list-units --all --plain --no-legend "$PREFIX-*" | awk '{print $1}' | tr '\n' ' ')"
+    # A unit that failed without --collect keeps its BPFProgram= fd, so the
+    # program outlives its pin. The kernel frees it asynchronously.
+    if command -v bpftool >/dev/null; then
+        local _
+        for _ in 1 2 3 4 5; do
+            [ -z "$(bpftool prog show name netguard_connect4)" ] && break
+            sleep 0.2
+        done
+        [ -n "$(bpftool prog show name netguard_connect4)" ] && left="$left program:netguard_connect4"
+    fi
     left=${left//  / }
     if [ -n "${left// /}" ]; then
         echo "FAIL  cleanup: left behind:$left"
         failures=$((failures + 1))
     else
-        echo "PASS  cleanup: no pins, no demo units left"
+        echo "PASS  cleanup: no pins, no demo units, no netguard_connect4 program left"
     fi
     echo
     if [ "$rc" -ge 128 ]; then
