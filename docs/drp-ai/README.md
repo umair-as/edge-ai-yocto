@@ -107,8 +107,8 @@ the container-native, least-privilege, OTA-aware delivery is the durable part.**
 
 ## Reproduce & evaluate
 
-- **Build it** — `make dev ACCEL=drpai-v2l` for `smarc-rzv2l` (adds the DRP-AI
-  stack; the container runtime the Quadlet needs is baseline, see ADR-0012). A freshly flashed device
+- **Build it** — `make dev BOARD=rzv2l` for `smarc-rzv2l` (the machine fragment
+  composes the DRP-AI stack; the container runtime the Quadlet needs is baseline, see ADR-0012). A freshly flashed device
   boots with an empty `/data` and therefore **no model payload**, so nothing infers
   until one is placed at `/data/drpai` — the inference unit's
   `ConditionPathExists=` skips cleanly and the smoke test reports it. Automatic

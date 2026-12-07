@@ -76,7 +76,7 @@ kas/local.yml` alone loads no layers.
 
 Validate progressively before any image build: `make parse`, then the
 affected recipe's task, then the image. Capability flags compose on the
-build target, not the stack path — `make dev JTAG=1 ACCEL=drpai-v2l`.
+build target, not the stack path — `make dev JTAG=1 BPF=1`.
 
 ## 2. Branch naming — before opening the PR
 

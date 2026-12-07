@@ -35,12 +35,8 @@ $(error TPM is not a make flag: kas/machines/raspberrypi5.yml composes kas/tpm.y
 endif
 CAPABILITY_YMLS := $(strip $(foreach f,$(FLAGS),$(if $(filter 1,$($(call flag_var,$(f)))),$(call flag_yml,$(f)))))
 
-# ACCEL=<name> adds kas/accel/<name>.yml on top of the machine's own accelerator.
-ifneq ($(filter-out none,$(ACCEL)),)
-  ifeq ($(wildcard kas/accel/$(ACCEL).yml),)
-    $(error ACCEL=$(ACCEL) is unknown. Available: none $(patsubst kas/accel/%.yml,%,$(wildcard kas/accel/*.yml)))
-  endif
-  CAPABILITY_YMLS += kas/accel/$(ACCEL).yml
+ifneq ($(ACCEL),)
+$(error ACCEL is not a make flag: kas/machines/$(BOARD).yml composes the board's accelerator)
 endif
 ifeq ($(BOOTLOADER_UPDATE),1)
   ifeq ($(filter $(BOARD),rzv2l raspberrypi5),)
@@ -129,7 +125,6 @@ help: ## this list
 	@echo ""
 	@echo "Settings:"
 	@echo "  BOARD=<name>                  $(patsubst kas/machines/%.yml,%,$(wildcard kas/machines/*.yml)) (default rzv2l)"
-	@echo "  ACCEL=<name>                  add kas/accel/<name>.yml over the machine's accelerator"
 	@echo "  LAYOUT=esd|emmc               on-disk layout, remembered per build dir (LAYOUT_CHANGE=1 to switch)"
 	@echo "  IMAGE=dev|prod                image and tier a bundle carries (default dev)"
 	@echo "  SBOM_CVE=1                    image SBOM + CVE report in a dev bundle (always on for prod)"

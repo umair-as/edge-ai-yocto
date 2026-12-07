@@ -4,8 +4,7 @@
 # in meta-edge-bsp. A vendor whose stack needs its own layer adds a `repos:`
 # block here instead.
 #
-#   kas build kas/base.yml:kas/machines/rzv2l.yml:kas/accel/drpai-v2l.yml
-#   make dev ACCEL=drpai-v2l
+# Composed by kas/machines/rzv2l.yml.
 #
 # EDGE_ACCEL is checked against the machine's EDGE_ACCEL_SUPPORTED in
 # edge-image.bbclass. An unsupported pair is a parse error naming both, not a
