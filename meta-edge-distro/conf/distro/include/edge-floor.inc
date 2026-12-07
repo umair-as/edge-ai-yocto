@@ -296,8 +296,6 @@ FETCHCMD:wget = "${FETCHCMD_wget}"
 
 # ----- Misc ---------------------------------------------------------------
 
-SDK_NAME_PREFIX ?= "edge"
-
 # Hash-equivalence DB in the shared SSTATE_DIR itself. Sstate objects are
 # found by unihash and each DB hands out its own, so builds sharing an
 # SSTATE_DIR only reuse each other's work when they also share this DB.
