@@ -4,8 +4,9 @@
  * run identity, a per-thread table and a log2 histogram over all threads;
  * --tsv writes the per-thread table as TSV. Exit 0 complete, 1 runtime
  * failure, 2 bad usage, 3 load or attach failure, 4 incomplete (map full,
- * interrupted or command still running at the time limit), 5 the command
- * exited non-zero. */
+ * a target not added, interrupted or command still running at the time
+ * limit), 5 the command exited non-zero. The command runs in its own process
+ * group, which is terminated at the limit and when the command exits. */
 #define _GNU_SOURCE
 #include <dirent.h>
 #include <errno.h>
@@ -27,6 +28,7 @@
 #define MAX_ROWS 1024   /* max_entries of the hists map */
 
 static volatile sig_atomic_t stop;
+static int target_failed;
 
 static void on_signal(int sig)
 {
@@ -67,7 +69,42 @@ static void target(int fd, __u32 tgid)
 {
 	__u8 one = 1;
 
-	bpf_map_update_elem(fd, &tgid, &one, BPF_ANY);
+	if (bpf_map_update_elem(fd, &tgid, &one, BPF_ANY)) {
+		fprintf(stderr, "edge-schedwait: cannot track pid %u: %s\n", tgid, strerror(errno));
+		target_failed = 1;
+	}
+}
+
+static pid_t reap(pid_t pid, int *status, int block)
+{
+	pid_t r;
+
+	do
+		r = waitpid(pid, status, block ? 0 : WNOHANG);
+	while (r < 0 && errno == EINTR);
+	return r;
+}
+
+/* SIGTERM the command's process group, SIGKILL whatever is left after 2 s.
+ * Returns 1 when the group still had members. */
+static int end_group(pid_t pgid, pid_t child, int *status, int *reaped)
+{
+	struct timespec ts = { 0, 50 * 1000 * 1000 };
+	int had = kill(-pgid, 0) == 0;
+
+	if (had)
+		kill(-pgid, SIGTERM);
+	for (int i = 0; i < 40; i++) {
+		if (!*reaped && reap(child, status, 0) == child)
+			*reaped = 1;
+		if (*reaped && kill(-pgid, 0))
+			return had;
+		nanosleep(&ts, NULL);
+	}
+	kill(-pgid, SIGKILL);
+	if (!*reaped && reap(child, status, 1) == child)
+		*reaped = 1;
+	return had;
 }
 
 static int seed_running(int fd, char seeds[][SW_COMM_LEN], int nseeds)
@@ -156,14 +193,15 @@ int main(int argc, char **argv)
 	static struct sw_hist rows[MAX_ROWS];
 	char seeds[MAX_SEEDS][SW_COMM_LEN];
 	int nseeds = 0, duration = 0, ret = 0, err, i, nrows = 0, cmd_at = 0;
-	int status = 0, cmd_done = 0, gate[2] = { -1, -1 };
+	int status = 0, cmd_done = 0, reaped = 0, gate[2] = { -1, -1 };
 	const char *profile = "custom", *tsv = NULL;
 	__u32 pids[64], npids = 0, slots[SW_SLOTS] = {};
 	__u64 st[SW_ST__MAX] = {}, t0, deadline, total = 0, sum = 0, maxv = 0, pre = 0;
 	struct schedwait_bpf *skel;
 	pid_t child = -1;
-	__u32 key, next;
+	struct sw_key key, next;
 	char *end;
+	long lv;
 	__u8 one = 1;
 
 	for (i = 1; i < argc; i++) {
@@ -175,16 +213,20 @@ int main(int argc, char **argv)
 		} else if (!v) {
 			return usage();
 		} else if (!strcmp(a, "--duration")) {
-			duration = (int)strtol(v, &end, 10);
-			if (*end || duration < 1 || duration > MAX_DURATION)
+			errno = 0;
+			lv = strtol(v, &end, 10);
+			if (errno || end == v || *end || lv < 1 || lv > MAX_DURATION)
 				return usage();
+			duration = (int)lv;
 		} else if (!strcmp(a, "--seed")) {
 			if (add_seed(seeds, &nseeds, v))
 				return usage();
 		} else if (!strcmp(a, "--pid")) {
-			long p = strtol(v, &end, 10);
+			long p;
 
-			if (*end || p < 1 || npids >= 64)
+			errno = 0;
+			p = strtol(v, &end, 10);
+			if (errno || end == v || *end || p < 1 || p > 0x7fffffff || npids >= 64)
 				return usage();
 			pids[npids++] = (__u32)p;
 		} else if (!strcmp(a, "--tsv")) {
@@ -216,17 +258,23 @@ int main(int argc, char **argv)
 		return 3;
 	}
 	for (i = 0; i < nseeds; i++)
-		bpf_map__update_elem(skel->maps.seeds, seeds[i], SW_COMM_LEN, &one, 1, BPF_ANY);
-	for (i = 0; i < (int)npids; i++)
-		target(bpf_map__fd(skel->maps.targets), pids[i]);
-	if (nseeds)
-		seed_running(bpf_map__fd(skel->maps.targets), seeds, nseeds);
+		if (bpf_map__update_elem(skel->maps.seeds, seeds[i], SW_COMM_LEN, &one, 1, BPF_ANY)) {
+			fprintf(stderr, "edge-schedwait: seed %s: %s\n", seeds[i], strerror(errno));
+			ret = 1;
+			goto out;
+		}
+	/* Attach first, then add running processes: one that execs during the
+	 * /proc scan is caught by the exec hook instead of being missed. */
 	err = schedwait_bpf__attach(skel);
 	if (err) {
 		fprintf(stderr, "edge-schedwait: attach: %s\n", strerror(-err));
 		ret = 3;
 		goto out;
 	}
+	for (i = 0; i < (int)npids; i++)
+		target(bpf_map__fd(skel->maps.targets), pids[i]);
+	if (nseeds)
+		seed_running(bpf_map__fd(skel->maps.targets), seeds, nseeds);
 	signal(SIGINT, on_signal);
 	signal(SIGTERM, on_signal);
 
@@ -245,6 +293,7 @@ int main(int argc, char **argv)
 		if (child == 0) {
 			char c;
 
+			setpgid(0, 0);
 			close(gate[1]);
 			if (read(gate[0], &c, 1) != 1)
 				_exit(127);
@@ -253,6 +302,7 @@ int main(int argc, char **argv)
 			_exit(127);
 		}
 		close(gate[0]);
+		setpgid(child, child);
 		target(bpf_map__fd(skel->maps.targets), (__u32)child);
 	}
 	printf("# profile=%s limit=%ds seeds=", profile, duration);
@@ -269,17 +319,15 @@ int main(int argc, char **argv)
 	while (!stop && now_ns() < deadline) {
 		struct timespec ts = { 0, 50 * 1000 * 1000 };
 
-		if (child > 0 && waitpid(child, &status, WNOHANG) == child) {
-			cmd_done = 1;
+		if (child > 0 && reap(child, &status, 0) == child) {
+			cmd_done = reaped = 1;
 			break;
 		}
 		nanosleep(&ts, NULL);
 	}
 	schedwait_bpf__detach(skel);
-	if (child > 0 && !cmd_done) {
-		kill(child, SIGTERM);
-		waitpid(child, &status, 0);
-	}
+	if (child > 0 && end_group(child, child, &status, &reaped) && cmd_done)
+		printf("# command left processes in its group; terminated\n");
 
 	for (i = 0; i < SW_ST__MAX; i++) {
 		__u32 k = (__u32)i;
@@ -362,25 +410,38 @@ int main(int argc, char **argv)
 					fprintf(f, "\t%u", rows[i].slots[s]);
 				fprintf(f, "\n");
 			}
-			fclose(f);
+			if (ferror(f) | fclose(f)) {
+				fprintf(stderr, "edge-schedwait: write %s failed\n", tsv);
+				ret = 1;
+			}
 		}
 	}
 	if (cmd_at)
 		printf("# command %s status=%d\n", cmd_done ? "exited" : "stopped at limit",
 		       WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status));
-	printf("# summary samples=%llu start_map_full=%llu hist_map_full=%llu status=%s\n",
-	       (unsigned long long)st[SW_ST_SAMPLES], (unsigned long long)st[SW_ST_START_FULL],
-	       (unsigned long long)st[SW_ST_HIST_FULL],
-	       ret ? "error" : stop ? "interrupted" :
-	       (cmd_at && !cmd_done) ? "limit" :
-	       st[SW_ST_START_FULL] || st[SW_ST_HIST_FULL] ? "incomplete" : "complete");
-	if (!ret && (stop || (cmd_at && !cmd_done) || st[SW_ST_START_FULL] || st[SW_ST_HIST_FULL]))
-		ret = 4;
-	else if (!ret && cmd_at && !(WIFEXITED(status) && WEXITSTATUS(status) == 0))
-		ret = 5;
+	{
+		int lost = st[SW_ST_START_FULL] || st[SW_ST_HIST_FULL] || st[SW_ST_TARGET_FULL] ||
+			   target_failed;
+
+		printf("# summary samples=%llu start_map_full=%llu hist_map_full=%llu "
+		       "target_map_full=%llu status=%s\n",
+		       (unsigned long long)st[SW_ST_SAMPLES], (unsigned long long)st[SW_ST_START_FULL],
+		       (unsigned long long)st[SW_ST_HIST_FULL],
+		       (unsigned long long)st[SW_ST_TARGET_FULL] + (unsigned long long)target_failed,
+		       ret ? "error" : stop ? "interrupted" : (cmd_at && !cmd_done) ? "limit" :
+		       lost ? "incomplete" : "complete");
+		if (fflush(stdout) || ferror(stdout))
+			ret = 1;
+		if (!ret && (stop || (cmd_at && !cmd_done) || lost))
+			ret = 4;
+		else if (!ret && cmd_at && !(WIFEXITED(status) && WEXITSTATUS(status) == 0))
+			ret = 5;
+	}
 out:
 	if (gate[1] >= 0)
 		close(gate[1]);
+	if (child > 0 && !reaped)
+		end_group(child, child, &status, &reaped);
 	schedwait_bpf__destroy(skel);
 	return ret;
 }

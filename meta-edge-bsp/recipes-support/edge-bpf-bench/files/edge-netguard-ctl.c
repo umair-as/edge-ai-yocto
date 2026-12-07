@@ -52,6 +52,8 @@ static int parse_rule(const char *rule, struct allow_key *k)
 	return 0;
 }
 
+static int unload(const char *dir);
+
 static int load(const char *dir, int n, char **rules)
 {
 	struct allow_key keys[MAX_RULES];
@@ -99,6 +101,8 @@ static int load(const char *dir, int n, char **rules)
 	    path(p, sizeof(p), dir, "allow") || bpf_map__pin(skel->maps.allow, p) ||
 	    path(p, sizeof(p), dir, "stats") || bpf_map__pin(skel->maps.stats, p)) {
 		fprintf(stderr, "edge-netguard-ctl: pin under %s failed\n", dir);
+		/* remove the pins this call made, or the program outlives the failure */
+		unload(dir);
 		netguard_bpf__destroy(skel);
 		return 1;
 	}

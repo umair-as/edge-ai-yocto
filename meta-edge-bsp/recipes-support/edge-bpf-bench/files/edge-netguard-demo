@@ -71,15 +71,14 @@ cleanup() {
     [ -e "$PIN_DIR" ] && left="$left $PIN_DIR"
     left="$left $(systemctl list-units --all --plain --no-legend "$PREFIX-*" | awk '{print $1}' | tr '\n' ' ')"
     # A unit that failed without --collect keeps its BPFProgram= fd, so the
-    # program outlives its pin. The kernel frees it asynchronously.
-    if command -v bpftool >/dev/null; then
-        local _
-        for _ in 1 2 3 4 5; do
-            [ -z "$(bpftool prog show name netguard_connect4)" ] && break
-            sleep 0.2
-        done
-        [ -n "$(bpftool prog show name netguard_connect4)" ] && left="$left program:netguard_connect4"
-    fi
+    # program outlives its pin. The kernel frees it asynchronously. The check
+    # is by name, so another netguard_connect4 user on the host also fails it.
+    local _ progs
+    for _ in 1 2 3 4 5; do
+        progs=$(bpftool -j prog show) || { progs=; left="$left bpftool-query-failed"; break; }
+        case $progs in *'"name":"netguard_connect4"'*) sleep 0.2 ;; *) break ;; esac
+    done
+    case $progs in *'"name":"netguard_connect4"'*) left="$left program:netguard_connect4" ;; esac
     left=${left//  / }
     if [ -n "${left// /}" ]; then
         echo "FAIL  cleanup: left behind:$left"

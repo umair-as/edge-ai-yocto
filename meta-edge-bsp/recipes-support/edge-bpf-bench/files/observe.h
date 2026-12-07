@@ -17,7 +17,8 @@ enum obs_type { OBS_EXEC = 1, OBS_EXIT, OBS_OPEN, OBS_TCP };
 #define OBS_CFG_OPENS  0x2      /* report openat() by tracked processes */
 
 /* stats slots */
-enum { OBS_ST_EVENTS, OBS_ST_DROPS, OBS_ST_TRACKED, OBS_ST__MAX };
+enum { OBS_ST_EVENTS, OBS_ST_DROPS, OBS_ST_TRACKED, OBS_ST_TRACK_FULL, OBS_ST_SOCK_FULL,
+       OBS_ST__MAX };
 
 struct obs_event {
 	__u64 ts_ns;
