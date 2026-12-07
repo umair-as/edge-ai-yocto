@@ -5,7 +5,9 @@
 #   check-commit-trailers.sh <message-file>
 #
 # Refuses: a Co-Authored-By line naming an AI tool; a local working path
-# (scratch/, a /home/<user>/ path; /home/devel/ is the device's own user).
+# (scratch/, a /home/<user>/ path; /home/devel/ is the device's own user);
+# a subject over 72 characters (AGENTS.md "Commit style"; git's own
+# Revert/Merge/fixup!/squash! subjects are exempt).
 # Used by the commit-msg git hook and, per commit, by scripts/ci/repo-lint.sh.
 set -u
 
@@ -31,4 +33,15 @@ if [ -n "$leak" ]; then
     printf 'commit-msg: local working path in the message:\n%s\n' "$leak" >&2
     rc=1
 fi
+subject=$(printf '%s\n' "$raw" | grep -v '^#' | grep -m1 -v '^[[:space:]]*$' || true)
+case "$subject" in
+    'Revert "'*|'Merge '*|'fixup! '*|'squash! '*) ;;
+    *)
+        # characters, in any locale: UTF-8 continuation bytes are not counted
+        len=$(printf '%s' "$subject" | LC_ALL=C tr -d '\200-\277' | wc -c | tr -d ' ')
+        if [ "$len" -gt 72 ]; then
+            echo "commit-msg: subject is $len characters; the limit is 72 (AGENTS.md \"Commit style\")" >&2
+            rc=1
+        fi ;;
+esac
 exit "$rc"
