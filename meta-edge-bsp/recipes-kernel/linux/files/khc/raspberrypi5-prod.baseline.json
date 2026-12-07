@@ -16,7 +16,6 @@
     "CONFIG_CACHESTAT_SYSCALL": "Fixable: unset; no consumer. Accepted at baseline creation 2026-10-05; tracked for the prod kernel fragment.",
     "CONFIG_CFI_CLANG": "Clang-only; the kernel is built with GCC 15.3.",
     "CONFIG_CFI_PERMISSIVE": "Clang-only; the kernel is built with GCC 15.3.",
-    "CONFIG_CHECKPOINT_RESTORE": "Fixable: unset; container checkpointing is not used. Accepted at baseline creation 2026-10-05; tracked for the prod kernel fragment.",
     "CONFIG_COMPAT": "Fixable: unset; no 32-bit userspace in this distro. Accepted at baseline creation 2026-10-05; tracked for the prod kernel fragment.",
     "CONFIG_COREDUMP": "Fixable: unset in prod; dev tier keeps core dumps. Accepted at baseline creation 2026-10-05; tracked for the prod kernel fragment.",
     "CONFIG_CORESIGHT": "Fixable: unset; CoreSight trace hardware debugging is not used in prod. Accepted at baseline creation 2026-10-05; tracked for the prod kernel fragment.",
