@@ -12,7 +12,7 @@ only GitHub workflow publishes release notes.
 Action versions are SHA-pinned and bumped monthly by Dependabot
 (`.github/dependabot.yml`). Pre-commit (`make hooks`) refuses staged private
 keys, non-conventional commit subjects and commit messages that fail the
-trailer and leak check at commit time.
+commit-message check at commit time.
 
 ## `make check`
 
@@ -25,12 +25,12 @@ trailer and leak check at commit time.
   characters, DESCRIPTION of at most 3 lines, HOMEPAGE, SECTION, LICENSE,
   LIC_FILES_CHKSUM except for CLOSED, image and bundle recipes, no BUGTRACKER
   pointing at this repository), and every new commit message passing
-  `scripts/hooks/check-commit-trailers.sh`: no AI `Co-Authored-By:`, no
+  `scripts/hooks/check-commit-message.sh`: no AI `Co-Authored-By:`, no
   `scratch/` or `/home/<user>/` paths, a subject of at most 72 characters
 - the private-key guard over all tracked files
 - shellcheck at warning level on every shell script
 - the ModelPack unit tests, the systemd-boot RAUC backend selftest, the
-  commit trailer check and preflight mapping selftests, and the on-device
+  commit-message check and preflight mapping selftests, and the on-device
   check suites selftest (the generated `edge-smoke-test.sh` and
   `edge-verity-check.sh` match `scripts/dev/edge-checks/`, and the suites'
   parsers and runner pass on fixtures)

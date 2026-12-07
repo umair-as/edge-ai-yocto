@@ -28,7 +28,7 @@ hdr "INVARIANT: no agent paths, host home paths or key material in shipped files
 # and the scripts that necessarily contain the patterns they search for.
 # /home/devel is the device's own user and is legitimate in target config.
 files=$(git ls-files -- meta-edge-bsp meta-edge-distro kas scripts \
-        | grep -vE '\.patch$|^scripts/ci/(repo-lint\.sh|commit-trailers-selftest\.sh)$|^scripts/hooks/check-commit-trailers\.sh$')
+        | grep -vE '\.patch$|^scripts/ci/(repo-lint\.sh|commit-message-selftest\.sh)$|^scripts/hooks/check-commit-message\.sh$')
 hits=""
 LEAK_RE='\.claude/|scratch/|/home/[a-z]+/|BEGIN [A-Z ]*PRIVATE KEY'
 # /home/devel/ is stripped per occurrence, not per line, so a second path on
@@ -90,7 +90,7 @@ for f in $(git ls-files 'meta-edge-bsp/*.bb' 'meta-edge-distro/*.bb'); do
 done
 [ "$bad_rec" -eq 1 ] && bad "recipe header metadata (see the recipe header rules in AGENTS.md)" || ok "all recipes"
 
-hdr "INVARIANT: new commit messages pass the trailer and leak check"
+hdr "INVARIANT: new commit messages pass the commit-message check"
 # Scope: commits this branch adds, not all history: older commits predate
 # the rules. Same checker as the commit-msg hook. Bot-authored commits
 # ("[bot]" suffix) are skipped.
@@ -103,7 +103,7 @@ if git rev-parse --quiet --verify "${RANGE%%..*}" >/dev/null 2>&1; then
             *'[bot]') continue ;;
         esac
         git log -1 --format=%B "$c" > "$msgf"
-        if ! why=$(scripts/hooks/check-commit-trailers.sh "$msgf" 2>&1); then
+        if ! why=$(scripts/hooks/check-commit-message.sh "$msgf" 2>&1); then
             printf '    %s %s\n' "$(git log -1 --format=%h "$c")" "$(git log -1 --format=%s "$c")"
             printf '%s\n' "$why" | sed 's/^/      /'
             bad_msg=1

@@ -230,7 +230,7 @@ make hooks     # run once after cloning; idempotent
   content check matches the PEM armor line, not the bare words, so
   security docs that discuss key handling commit normally.
 - **commit-msg stage** — Conventional Commit subject, per §"Commit
-  style" above, and `scripts/hooks/check-commit-trailers.sh`: no AI
+  style" above, and `scripts/hooks/check-commit-message.sh`: no AI
   `Co-Authored-By:`, no `scratch/` or `/home/<user>/` paths in the
   message (§"AI attribution"), subject at most 72 characters. `make
   check` runs the same check over the branch's commits.

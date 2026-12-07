@@ -1,11 +1,11 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# Host self-test for scripts/hooks/check-commit-trailers.sh: accepted and
+# Host self-test for scripts/hooks/check-commit-message.sh: accepted and
 # refused commit messages. Exit 0 when every case passes.
 set -u
 
 ROOT=$(git rev-parse --show-toplevel) || exit 1
-HOOK="$ROOT/scripts/hooks/check-commit-trailers.sh"
+HOOK="$ROOT/scripts/hooks/check-commit-message.sh"
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 fails=0

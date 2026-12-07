@@ -53,13 +53,13 @@ run_shellcheck() {
         | sort -u | xargs shellcheck -S warning
 }
 
-# LINT_RANGE scopes the commit-trailer invariants to this branch.
+# LINT_RANGE scopes the commit-message invariants to this branch.
 step "repository invariants" env LINT_RANGE="${LINT_RANGE:-$BASE..HEAD}" scripts/ci/repo-lint.sh
 step "private-key guard (all files)" pre-commit run forbid-private-keys --all-files
 step "shellcheck" run_shellcheck
 step "eMMC provisioning guard selftest" bash scripts/ci/emmc-provision-guard-selftest.sh
 step "device-cert staging guard selftest" bash scripts/ci/stage-device-certs-selftest.sh
-step "commit trailer check selftest" sh scripts/ci/commit-trailers-selftest.sh
+step "commit message check selftest" sh scripts/ci/commit-message-selftest.sh
 step "preflight mapping selftest" python3 scripts/ci/preflight-selftest.py
 step "build target sets selftest" python3 scripts/ci/build-targets-selftest.py
 # Located by name: shipped scripts carry no agent-tooling paths (repo-lint).
