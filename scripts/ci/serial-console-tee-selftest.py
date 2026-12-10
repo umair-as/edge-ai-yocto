@@ -135,6 +135,18 @@ r = tool("uboot", "--log", L2, "mmc write 0x58000000 0 0xFC00")
 ok(r.returncode != 0 and "destructive" in r.stderr and len(ST["sent"]) == before, "uboot refuses mmc write without --allow-destructive and sends nothing")
 r = tool("uboot", "--log", L2, "mmc dev 0; mmc erase 0 0xFC00")
 ok(r.returncode != 0 and "destructive" in r.stderr and len(ST["sent"]) == before, "uboot refuses a destructive command chained after ';'")
+for bad in ("true && mmc write 0x58000000 0 1", "false || sf erase 0 0x1000", "gpt write mmc 0 $parts",
+            "gpt repair mmc 0 $parts", "gpt swap mmc 0 a b", "gpt rename mmc 0 1 x", "gpt set-bootable mmc 0 1",
+            "gpt transpose mmc 0 1 2", "mtd torture spi0", "fuse prog 0 1 2", "fuse override 0 1 2", "mtd erase spi0", "mtd write spi0 0x1000 0 1",
+            "ubi write 0x1000 vol 1", "ubi remove vol", "ubi create vol 1000",
+            "ubi removevol data", "ubi writevol 0x1000 data 1", "ubi write.part 0x1000 vol 1 2", "if true; then saveenv; fi",
+            "if mmc write 0x58000000 0 1; then echo; fi", "while true; do sf erase 0 0x1000; done"):
+    r = tool("uboot", "--log", L2, bad)
+    ok(r.returncode != 0 and "destructive" in r.stderr and len(ST["sent"]) == before, f"uboot refuses {bad!r} and sends nothing")
+for good in ("gpt read mmc 0", "fuse read 0 0 1", "mtd list", "ubi info", "ubi readvol 0x1000 data 1", "mmc read 0x58000000 0 1", "printenv bootcmd && version", "if test 1 = 1; then echo ok; fi"):
+    n = len(ST["sent"])
+    r = tool("uboot", "--log", L2, good)
+    ok("destructive" not in r.stderr and len(ST["sent"]) > n, f"uboot still runs {good!r}")
 r = tool("uboot", "--log", L2, "mmc dev 0 boot0", "--allow-destructive")
 ok(r.returncode == 0, "uboot with --allow-destructive and a safe command runs")
 ST["mode"] = "linux"
