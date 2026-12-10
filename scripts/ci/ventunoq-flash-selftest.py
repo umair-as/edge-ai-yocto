@@ -161,6 +161,21 @@ check("GPT with a changed header byte (header CRC) refused", rc != 0 and "CRC" i
 open(f"{T}/gpt-short.bin", "wb").write(bytes(raw[:1024 + 128 * 64]))
 rc, out = run("import-unit", "--gpt", f"{T}/gpt-short.bin", "--esp", f"{T}/src/esp.img", "--esp-source", "pristine")
 check("GPT dump shorter than its declared entry array refused", rc != 0)
+def reheader(my_lba, alt_lba):
+    b = bytearray(raw); struct.pack_into("<QQ", b, 512 + 24, my_lba, alt_lba)
+    struct.pack_into("<I", b, 512 + 16, 0)
+    struct.pack_into("<I", b, 512 + 16, zlib.crc32(bytes(b[512:604])) & 0xffffffff)
+    return bytes(b)
+open(f"{T}/gpt-backup-hdr.bin", "wb").write(reheader(299999, 1))
+rc, out = run("import-unit", "--gpt", f"{T}/gpt-backup-hdr.bin", "--esp", f"{T}/src/esp.img", "--esp-source", "pristine")
+check("GPT whose header is a backup header (valid CRCs) refused", rc != 0 and "not a primary GPT" in out)
+open(f"{T}/gpt-small-disk.bin", "wb").write(reheader(1, 1000))
+rc, out = run("import-unit", "--gpt", f"{T}/gpt-small-disk.bin", "--esp", f"{T}/src/esp.img", "--esp-source", "pristine")
+check("GPT whose backup LBA lies inside the usable range refused", rc != 0 and "disagree" in out)
+open(f"{T}/gpt-no-backup-room.bin", "wb").write(reheader(1, 299967))
+rc, out = run("import-unit", "--gpt", f"{T}/gpt-no-backup-room.bin", "--esp", f"{T}/src/esp.img", "--esp-source", "pristine")
+check("GPT without room for its backup array refused, stored unit left intact",
+      rc != 0 and "disagree" in out and open(f"{UNIT}/gpt-primary.bin", "rb").read() == raw)
 rc, out = run("import-unit", "--gpt", f"{T}/src/gpt.bin", "--esp", f"{T}/src/esp.img", "--esp-source", "pristine")
 check("valid GPT re-imported", rc == 0)
 
