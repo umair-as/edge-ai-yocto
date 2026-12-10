@@ -152,31 +152,43 @@ def esp_boot_variables(esp):
 
 # --- GPT --------------------------------------------------------------------
 
-def read_gpt(path):
-    raw = open(path, "rb").read()
+def read_gpt(path, name=None):
+    """Parse a GPT dump; errors name it as `name` (default: path)."""
+    with open(path, "rb") as f:
+        raw = f.read()
+    name = name or path
     if len(raw) < 2 * SECTOR:
-        die("%s is too short to hold a GPT" % path)
+        die("%s is too short to hold a GPT" % name)
     hdr = raw[SECTOR:2 * SECTOR]
     if hdr[:8] != b"EFI PART":
-        die("%s: no GPT header at LBA 1" % path)
+        die("%s: no GPT header at LBA 1" % name)
     (hdr_size, my_lba, alt_lba, first_usable, last_usable) = (
         struct.unpack_from("<I", hdr, 12)[0], *struct.unpack_from("<QQQQ", hdr, 24))
     disk_guid = hdr[56:72]
     entry_lba, n_entries, entry_size = struct.unpack_from("<QII", hdr, 72)
     if entry_size != ENTRY_SIZE or entry_lba != 2:
-        die("unexpected GPT entry geometry in %s" % path)
+        die("unexpected GPT entry geometry in %s" % name)
     # The assembled GPT gets fresh CRCs, so a damaged dump must be refused here.
     if not 92 <= hdr_size <= SECTOR:
-        die("%s: GPT header size %d is invalid" % (path, hdr_size))
+        die("%s: GPT header size %d is invalid" % (name, hdr_size))
     hdr_crc = struct.unpack_from("<I", hdr, 16)[0]
     if zlib.crc32(hdr[:16] + b"\0\0\0\0" + hdr[20:hdr_size]) & 0xffffffff != hdr_crc:
-        die("%s: GPT header CRC mismatch; the dump is damaged" % path)
+        die("%s: GPT header CRC mismatch; the dump is damaged" % name)
+    # The disk size comes from alt_lba, so the header must be the primary one
+    # and its LBAs must agree; a backup header has valid CRCs too.
+    if my_lba != 1:
+        die("%s: GPT header at LBA 1 says it is at LBA %d; not a primary GPT" % (name, my_lba))
+    # GPT reserves at least 16 KiB for the entry array, whatever it declares.
+    array_sectors = max(-(-n_entries * ENTRY_SIZE // SECTOR), 16384 // SECTOR)
+    if not entry_lba + array_sectors <= first_usable <= last_usable < alt_lba - array_sectors:
+        die("%s: GPT header LBAs disagree (first usable %d, last usable %d, backup header %d)"
+            % (name, first_usable, last_usable, alt_lba))
     start = entry_lba * SECTOR
     if len(raw) < start + n_entries * ENTRY_SIZE:
-        die("%s ends before its %d-entry GPT array" % (path, n_entries))
+        die("%s ends before its %d-entry GPT array" % (name, n_entries))
     array = raw[start:start + n_entries * ENTRY_SIZE]
     if zlib.crc32(array) & 0xffffffff != struct.unpack_from("<I", hdr, 88)[0]:
-        die("%s: GPT entry array CRC mismatch; the dump is damaged" % path)
+        die("%s: GPT entry array CRC mismatch; the dump is damaged" % name)
     entries = [array[i * ENTRY_SIZE:(i + 1) * ENTRY_SIZE] for i in range(n_entries)]
     return {"mbr": raw[:SECTOR], "hdr_size": hdr_size, "alt_lba": alt_lba,
             "first_usable": first_usable, "last_usable": last_usable,
@@ -281,18 +293,30 @@ def cmd_import_unit(args, s):
     os.makedirs(s["unit_dir"], exist_ok=True)
     unit = {"imported": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
             "esp_source": args.esp_source, "note": args.note or ""}
-    for key, src, name in (("gpt", args.gpt, "gpt-primary.bin"), ("esp", args.esp, "p69-efi.img")):
-        src = os.path.abspath(src)
-        dst = os.path.join(s["unit_dir"], name)
-        shutil.copyfile(src, dst)
-        unit[key] = {"file": name, "source": src, "sha256": sha256(dst)}
-    gpt = read_gpt(os.path.join(s["unit_dir"], "gpt-primary.bin"))
-    old = [entry_fields(e) for e in gpt["entries"]]
-    if old[ESP_INDEX - 1][0] != "efi" or old[KEEP - 1][0] != "persist":
-        die("unit GPT is not the factory layout (p69 efi, p70 persist)")
-    _, f, l = old[ESP_INDEX - 1]
-    if os.path.getsize(os.path.join(s["unit_dir"], "p69-efi.img")) != (l - f + 1) * SECTOR:
-        die("ESP dump size does not match the unit's p69")
+    # Copy the dumps beside the stored inputs under a random name, check the
+    # copies, then replace: a refused import leaves the stored unit inputs as
+    # they were, and what is stored is exactly what was checked.
+    staged = {}
+    try:
+        for key, src, name in (("gpt", args.gpt, "gpt-primary.bin"), ("esp", args.esp, "p69-efi.img")):
+            src = os.path.abspath(src)
+            tmp = os.path.join(s["unit_dir"], "%s.import-%s" % (name, uuid.uuid4().hex))
+            staged[key] = (src, name, tmp)
+            shutil.copyfile(src, tmp)
+        gpt = read_gpt(staged["gpt"][2], name=staged["gpt"][0])
+        old = [entry_fields(e) for e in gpt["entries"]]
+        if old[ESP_INDEX - 1][0] != "efi" or old[KEEP - 1][0] != "persist":
+            die("unit GPT is not the factory layout (p69 efi, p70 persist)")
+        _, f, l = old[ESP_INDEX - 1]
+        if os.path.getsize(staged["esp"][2]) != (l - f + 1) * SECTOR:
+            die("ESP dump size does not match the unit's p69")
+        for key, (src, name, tmp) in staged.items():
+            unit[key] = {"file": name, "source": src, "sha256": sha256(tmp)}
+            os.replace(tmp, os.path.join(s["unit_dir"], name))
+    finally:
+        for _, _, tmp in staged.values():
+            if os.path.exists(tmp):
+                os.remove(tmp)
     json.dump(unit, open(os.path.join(s["unit_dir"], "unit.json"), "w"), indent=2)
     log("unit inputs in %s (esp_source=%s)" % (s["unit_dir"], args.esp_source))
     for key in ("gpt", "esp"):
