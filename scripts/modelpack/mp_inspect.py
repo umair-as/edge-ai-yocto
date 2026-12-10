@@ -290,12 +290,9 @@ def inspect_layout(layout_dir):
                              "manifest config descriptor", problems)
     if config is _PARSE_FAILED:
         return summary, problems
-    # mp_schema.validate_config itself handles a non-dict config (and a
-    # non-dict config["decoder"]) without crashing -- it is what the rest of
-    # inspect_layout below did not do consistently with. A non-dict config
-    # cannot be indexed further, so this must return; a non-dict decoder
-    # already produced a "decoder: must be an object" problem from
-    # validate_config below and only needs a safe read here, not a return.
+    # A non-dict config cannot be indexed further, so return. A non-dict
+    # decoder is already reported by validate_config ("decoder: must be an
+    # object") and only needs a safe read here.
     if not isinstance(config, dict):
         problems.append("manifest config descriptor: content must be a "
                         "JSON object, got %s" % type(config).__name__)
@@ -319,7 +316,10 @@ def inspect_layout(layout_dir):
                            accelerator))
 
     model = config.get("model") if isinstance(config.get("model"), dict) else {}
+    # A non-empty string, or None: the one form every use below accepts.
     model_dir = model.get("directory")
+    if not (isinstance(model_dir, str) and model_dir):
+        model_dir = None
     labels = config.get("labels") if isinstance(config.get("labels"), dict) else {}
     labels_path = labels.get("path")
     labels_count = labels.get("count")
@@ -327,7 +327,7 @@ def inspect_layout(layout_dir):
     wanted = []
     if isinstance(labels_path, str) and labels_path:
         wanted.append(labels_path)
-    if isinstance(model_dir, str) and model_dir:
+    if model_dir:
         wanted.append(posixpath.join(model_dir, "deploy.json"))
 
     members, contents, duplicates = _layer_members(
@@ -346,7 +346,7 @@ def inspect_layout(layout_dir):
                 part in ("", ".", "..") for part in name.split("/")):
             problems.append("layer: unsafe member path %r" % name)
 
-    if isinstance(model_dir, str) and model_dir:
+    if model_dir:
         _check_member(members, model_dir, "dir",
                       "config references model.directory %r" % model_dir,
                       problems)
@@ -372,12 +372,8 @@ def inspect_layout(layout_dir):
                                 % (labels_path, exc))
             else:
                 # Every line counts, including a blank one: labels are
-                # positional (line N names class N), so a stray blank line
-                # anywhere -- not just trailing -- shifts every later
-                # label's index. Filtering blanks out (a prior version of
-                # this line did, via `if line.strip()`) can make a file with
-                # exactly that defect total to the expected labels.count by
-                # coincidence, passing a check meant to catch it.
+                # positional (line N names class N), so a blank line anywhere
+                # shifts every later label's index.
                 actual = len(text.splitlines())
                 if actual != labels_count:
                     problems.append("labels: %r holds %d lines but "
@@ -385,15 +381,9 @@ def inspect_layout(layout_dir):
                                     % (labels_path, actual, labels_count))
                 summary["labelLines"] = actual
 
-    # Truthiness, not just isinstance: matches the two "wanted"/_check_member
-    # sites above. isinstance(model_dir, str) alone is True for "" too, and
-    # posixpath.join("", "deploy.json") == "deploy.json" would then look up a
-    # member the "wanted" pass never asked _layer_members to read into
-    # `contents` (that pass gated on the same truthiness check) -- if the
-    # layer happens to have an unrelated top-level "deploy.json" file, the
-    # json.loads(contents[deploy_path]) below raised an uncaught KeyError
-    # instead of the config-validation problem an empty directory should be.
-    if summary.get("decoder") == "classification" and isinstance(model_dir, str) and model_dir:
+    # deploy.json is only in `contents` when model_dir was in `wanted`, so
+    # an absent or empty model.directory must skip this check.
+    if summary.get("decoder") == "classification" and model_dir:
         deploy_path = posixpath.join(model_dir, "deploy.json")
         meta = members.get(deploy_path)
         if meta is not None and meta["kind"] == "file":
