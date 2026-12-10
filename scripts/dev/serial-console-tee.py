@@ -279,8 +279,10 @@ BOOT_SOURCE_RX = re.compile(r'\[EDGE\] UBOOT boot-source=(\w+)')
 # U-Boot hardware partitions of the eMMC: `mmc dev 0 1` is boot0, `2` is boot1.
 HWPART = {'user': '0', 'boot0': '1', 'boot1': '2'}
 DESTRUCTIVE_RX = re.compile(
-    r'^\s*(?:mmc\s+(?:write|erase|partconf|bootpart|hwpartition|rst-function)\b|sf\s+(?:write|erase|update|probe\s+\S+\s+\S+\s+\S+)\b'
-    r'|env\s+(?:default|save|erase)\b|saveenv\b|(?:fat|ext4)write\b|ums\b|dfu\b|nand\s+(?:write|erase)\b|erase\b)')
+    # Hush keywords may precede a command: `if true; then saveenv; fi`.
+    r'^\s*(?:(?:if|then|else|elif|do|while|until|!)\s+)*(?:mmc\s+(?:write|erase|partconf|bootpart|hwpartition|rst-function)\b|sf\s+(?:write|erase|update|probe\s+\S+\s+\S+\s+\S+)\b'
+    r'|env\s+(?:default|save|erase)\b|saveenv\b|(?:fat|ext4)write\b|ums\b|dfu\b|nand\s+(?:write|erase)\b|erase\b'
+    r'|gpt\s+(?:write|repair|swap|rename|set-bootable|transpose)\b|fuse\s+(?:prog|override)\b|mtd\s+(?:erase|write|torture)\b|ubi\s+(?:write(?:\.part|vol)?|remove(?:vol)?|create(?:vol)?)\b)')
 
 
 def resolve_port(board):
@@ -498,8 +500,8 @@ def cmd_uboot(args):
         sys.exit('uboot needs at least one command')
     cmds = [translate_uboot(c) for c in args.commands]
     for c in cmds:
-        # U-Boot runs ';'-separated commands on one line; check each of them.
-        if any(DESTRUCTIVE_RX.search(part) for part in c.split(';')) and not args.allow_destructive:
+        # U-Boot runs ';', '&&' and '||' separated commands on one line; check each of them.
+        if any(DESTRUCTIVE_RX.search(part) for part in re.split(r';|&&|\|\|', c)) and not args.allow_destructive:
             sys.exit(f'refusing {c!r}: destructive, pass --allow-destructive')
         if re.match(r'^\s*mmc\s+dev\s+\d+\s+[12]\b', c):
             print('note: hardware partition 1 = boot0, 2 = boot1', file=sys.stderr)
