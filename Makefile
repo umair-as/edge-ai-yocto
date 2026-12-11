@@ -1,4 +1,4 @@
-.PHONY: help base dev prod bundle bootchain-bundle bootloader-package parse preflight layers shell info clean-lock netboot-sync lock verify-pins purge hooks check kernel-config-export kernel-hardening-check cve dtb-diff
+.PHONY: help base dev prod bundle bootchain-bundle bootloader-package parse preflight layers shell stack info clean-lock netboot-sync lock verify-pins purge hooks check kernel-config-export kernel-hardening-check cve dtb-diff
 
 .DEFAULT_GOAL := help
 
@@ -8,6 +8,10 @@ KAS ?= kas
 # only speeds the fetch (absent = full clones). See docs/dev/build-system.md.
 KAS_REPO_REF_DIR ?= /mnt/yocto-nvme/layers-wrynose
 KAS_WORK_DIR     ?= $(CURDIR)/.kas
+# A linked checkout must not update another checkout's layers.
+ifeq ($(shell test -f .git && echo yes),yes)
+override KAS_WORK_DIR := $(CURDIR)/.kas
+endif
 export KAS_REPO_REF_DIR KAS_WORK_DIR
 
 # BOARD selects kas/machines/<board>.yml, which sets MACHINE.
@@ -180,8 +184,9 @@ bootloader-package: | $(KAS_DIRS) ## RZ/V2L host package: BL2/FIP + manifest + u
 parse: | $(KAS_DIRS) ## bitbake -p (parse-only check; EDGE_PROFILE=, LAYOUT= apply)
 	$(call kas_run,EDGE_PROFILE=$(EDGE_PROFILE),bitbake -p)
 
-preflight: ## cheapest checks for the changed paths (PREFLIGHT_ARGS=--plan|--bitbake|--base REF)
-	python3 scripts/ci/preflight.py --board $(BOARD) $(PREFLIGHT_ARGS)
+preflight: export PREFLIGHT_KAS = $(KAS)
+preflight: ## optional: plan cheap BitBake checks for the changed paths (PREFLIGHT_ARGS=--bitbake runs them)
+	python3 scripts/ci/preflight.py --board $(BOARD) --profile $(EDGE_PROFILE) $(PREFLIGHT_ARGS)
 
 check: ## pre-PR gate: repo invariants, shellcheck, host selftests (no kas; scripts/ci/check.sh)
 	scripts/ci/check.sh
@@ -217,6 +222,9 @@ layers: | $(KAS_DIRS) ## bitbake-layers show-layers
 
 shell: | $(KAS_DIRS) ## interactive kas shell (EDGE_PROFILE= applies)
 	EDGE_PROFILE=$(EDGE_PROFILE) $(KAS) shell $(STACK)
+
+stack: ## print the effective kas stack without running kas
+	@printf '%s\n' '$(STACK)'
 
 info: ## build configuration
 	@echo "kas:    $$($(KAS) --version 2>&1 | head -1)"

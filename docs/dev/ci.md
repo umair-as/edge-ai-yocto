@@ -6,7 +6,7 @@ only GitHub workflow publishes release notes.
 | What | Where | When |
 |---|---|---|
 | `make check` | any checkout, seconds, no kas | before every pull request; the RESULT line goes in the PR body |
-| `make preflight` | the build host, in the checkout being built | before an image or bundle build |
+| `make preflight` | the build host, in the checkout being built | optional, before an expensive build |
 | `.github/workflows/release-notes.yml` | GitHub | `v*` tag push: git-cliff notes → GitHub Release |
 
 Action versions are SHA-pinned and bumped monthly by Dependabot
@@ -48,19 +48,24 @@ or `--base REF`, or `--paths`) to the cheapest check that exercises them, for
 one board:
 
 ```bash
-make preflight PREFLIGHT_ARGS=--plan BOARD=rzv2l   # print the plan only
-make preflight BOARD=rzv2l                         # host tier: scripts/ci/check.sh
-make preflight BOARD=rzv2l PREFLIGHT_ARGS=--bitbake
+make preflight BOARD=rzv2l                           # print the plan, run nothing
+make preflight BOARD=rzv2l PREFLIGHT_ARGS=--bitbake  # run the planned tasks
 ```
 
-The BitBake tier runs `do_patch` on the touched recipes (a deleted bbappend
+It is an optional way to get cheap evidence before an image, bundle or kernel
+build. For a recipe that builds quickly, `bitbake <recipe>` covers more and
+needs no preflight first. Host checks are in `make check`.
+
+With `--bitbake` it runs `do_patch` on the touched recipes (a deleted bbappend
 counts for its recipe, and a shared `files/` directory counts for the recipes
 that add it through `${EDGE_BSP_LAYERDIR}`), kernel `do_configure` for kernel
 paths, the KSPP gate (`make kernel-hardening-check`) for fragments, the kernel
 policy and KHC baselines on a board that has a baseline, and otherwise a parse for metadata and for kas files
-in the board's default chain. Recipe and kernel tasks run as
-`kas shell -c 'bitbake <recipe…> -c <task>'` over that chain, with
-`scripts/env.sh` sourced.
+in the selected kas stack. Pass the same Make flags and layout as the intended
+build. The plan and the tasks both use the composition from
+`make -s stack`, including the remembered layout when none is supplied, with
+the tier from `EDGE_PROFILE=` (default `dev`) and the kas command from `KAS=`.
+`kernel-hardening-check` uses its own Make target and prod profile by default.
 
 A path the board's run does not exercise is listed as not covered, with the
 reason: another board's dynamic layer, board include or KHC baseline, a kas
@@ -73,7 +78,13 @@ recipes get a parse only: their `do_unpack` depends on a built image. A class is
 read only where a recipe inherits it, so a parse does not prove a class that
 the board never uses.
 
-The tier refuses (exit 3) while any board's `bitbake.lock` or
-`.agent-build.lock` is held (one build per host), and when `kas/local.yml` is
-missing (`--allow-cold` overrides). A pass shows that patches apply, `file://`
+It refuses (exit 3) if it cannot acquire the launcher's host lock,
+if a board's `bitbake.lock` or `.agent-build.lock` is held in the current
+checkout, if recipe or kernel tasks would run with a `LAYOUT` other than the
+one the build directory holds, or when `kas/local.yml` is missing
+(`--allow-cold` overrides).
+Exit 0 alone is not evidence: a plan, or a change no check applies to, also
+exits 0 and says that nothing ran. `N BitBake check(s) passed` on the last line
+means they ran.
+A pass shows that patches apply, `file://`
 sources exist and the metadata parses, not that the image works.

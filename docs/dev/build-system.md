@@ -7,7 +7,7 @@ pieces fit.
 ## Composition
 
 ```
-kas/base.yml : kas/machines/<BOARD>.yml : <flag fragments> : kas/boot/<LAYOUT>.yml : kas/local.yml
+kas/base.yml : kas/machines/<BOARD>.yml : kas/local.yml : <flag fragments> : kas/boot/<LAYOUT>.yml
 ```
 
 - `kas/base.yml` holds the distro, the pinned layer set and the base
@@ -16,11 +16,16 @@ kas/base.yml : kas/machines/<BOARD>.yml : <flag fragments> : kas/boot/<LAYOUT>.y
   the Makefile maps each flag to its file, and `make help` prints each
   fragment's first comment line. Adding a flag is one table entry plus its
   fragment.
-- `kas/local.yml` (gitignored, template `kas/local.yml.example`) is appended
-  last when it exists. It carries host settings — cache paths, parallelism,
+- `kas/local.yml` (gitignored, template `kas/local.yml.example`) follows the
+  machine when it exists. It carries host settings — cache paths, parallelism,
   credentials — and never selects the board.
 
-Layer clones live in `.kas/` (`KAS_WORK_DIR`). `KAS_REPO_REF_DIR` points at a
+`make -s stack BOARD=<board>` prints this composition without invoking kas.
+Pass the same capability flags and layout as the intended build.
+
+Layer clones live in `.kas/` (`KAS_WORK_DIR`). In a linked Git checkout,
+Make and `scripts/env.sh` pin this path to that checkout even if the caller
+has inherited a different layer directory. `KAS_REPO_REF_DIR` points at a
 host-local git-alternates cache scoped per release line
 (`/mnt/yocto-nvme/layers-wrynose`); kas copies objects from it instead of
 fetching, and falls back to full clones when it is absent. Pins are enforced

@@ -51,15 +51,17 @@ sstate and downloads that go missing — which is the expensive half.
 From the **main checkout root**:
 
 ```bash
-.claude/skills/yocto-worktree/scripts/seed-and-verify.sh .claude/worktrees/agent-<id>
+BOARD=<board> .claude/skills/yocto-worktree/scripts/seed-and-verify.sh .claude/worktrees/agent-<id>
 ```
 
-The script copies `kas/local.yml` into the worktree, then resolves
-`DL_DIR`/`SSTATE_DIR` through kas (sourcing `scripts/env.sh` — agent
-shells don't get direnv) and fails if either points inside the
-worktree's own `build/`.
+The script seeds an absent `kas/local.yml` and available RZ/V2L vendor
+archives, preserving existing worker copies. It pins the layer and per-board
+build directories and resolves `DL_DIR`/`SSTATE_DIR` in the worker's kas
+stack. Both cache directories must exist outside the worktree.
+Compare the reported paths with the operator's intended caches if reuse
+matters, especially when keeping an existing worker overlay.
 
-- Exit 0 — caches wired, safe to build.
+- Exit 0 — both cache directories exist outside the worktree.
 - Exit 1 — prerequisites missing. If it reports `kas/local.yml` missing
   in the main checkout, **stop and ask the operator**; don't invent
   cache paths and don't start a cold build.
@@ -68,11 +70,9 @@ worktree's own `build/`.
   cold-build attempts are the expensive failure mode this skill exists
   to prevent.
 
-`kas/local.yml` is an additive host overlay with no `includes:`; it never
-selects the board. A raw kas call passes the full chain with it last:
-`export BOARD=<board>; . scripts/env.sh && kas shell -c '<cmd>'
-kas/base.yml:kas/machines/$BOARD.yml:kas/local.yml`. `kas shell
-kas/local.yml` alone loads no layers.
+`kas/local.yml` supplies host settings. For raw kas calls, source
+`scripts/env.sh` in the worktree and use the full composition printed by
+`make -s stack BOARD=<board>` with the intended flags.
 
 Validate progressively before any image build: `make parse`, then the
 affected recipe's task, then the image. Capability flags compose on the
@@ -121,9 +121,9 @@ share working-tree state — they can run truly in parallel. Discipline:
   `git diff origin/main...<branch> --name-only` against the merged paths
   first.
 
-Concurrent builds share `SSTATE_DIR`. BitBake serialises sstate writes
-via `sstate.lock`; writes don't corrupt, but two builds hitting the same
-recipe queue briefly on the lock.
+Worktrees can share `DL_DIR` and `SSTATE_DIR` across successive builds.
+Coordinate one BitBake workload per host. The launcher and BitBake
+preflight share admission across worktrees.
 
 Before any destructive move (`rm -rf`, `make purge`, branch resets),
 run the collision checks in `CLAUDE.md` §"Mid-session collision

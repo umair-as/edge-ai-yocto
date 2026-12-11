@@ -41,6 +41,7 @@ finds the session.
 """
 
 import argparse
+import contextlib
 import datetime as dt
 import fcntl
 import hashlib
@@ -56,6 +57,9 @@ import tempfile
 import time
 import uuid
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
+from build_lock import HostBuildBusy, acquire_host_lock, host_lock_path  # noqa: E402
 
 SELF = Path(__file__).resolve()
 SOCKET = os.environ.get("AGENT_BUILD_TMUX_SOCKET") or "edge-builds"
@@ -298,7 +302,16 @@ def runner(run):
     build = Path(meta["build_dir"])
     root = Path(meta["worktree"])
     build.mkdir(parents=True, exist_ok=True)
-    with (build / ".agent-build.lock").open("a") as lock:
+    with contextlib.ExitStack() as locks:
+        host_path = meta.get("host_lock")
+        try:
+            host = (
+                locks.enter_context(acquire_host_lock(host_path)) if host_path else None
+            )
+        except (HostBuildBusy, OSError) as exc:
+            (run / "startup-error").write_text(f"{exc}\n")
+            return 1
+        lock = locks.enter_context((build / ".agent-build.lock").open("a"))
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
@@ -335,8 +348,9 @@ def runner(run):
             interrupted.append(True)
 
         signal.signal(signal.SIGINT, on_interrupt)
+        lock_fds = (lock.fileno(),) if host is None else (lock.fileno(), host.fileno())
         process = subprocess.Popen(
-            meta["command"], cwd=meta["worktree"], env=env, pass_fds=(lock.fileno(),)
+            meta["command"], cwd=meta["worktree"], env=env, pass_fds=lock_fds
         )
         code = process.wait()
         result = {
@@ -355,12 +369,12 @@ def runner(run):
         try:
             log_reached(run / "terminal.log", marker)
             result |= summarise(run / "terminal.log", code, bool(interrupted))
-            if code == 0 and meta.get("artifacts"):
+            if code == 0 and not interrupted and meta.get("artifacts"):
                 result["artifacts"] = hash_artifacts(root, meta["artifacts"])
         except Exception as exc:  # noqa: BLE001 - any summary failure must not lose the exit code
             result["summary_error"] = f"{type(exc).__name__}: {exc}"
         write_json(run / "result.json", result)
-    # The build-directory lock is released; only the pane stays, for reading.
+    # Both locks are released before the pane lingers for reading.
     linger = meta.get("linger_seconds", LINGER)
     if linger > 0:
         print(
@@ -419,7 +433,14 @@ def start(args):
         raise ValueError(f"Invalid BOARD {board!r}")
     if not boards:
         command = [*command, f"BOARD={board}"]
-    if BUILD_TARGETS & set(command):
+    if "preflight" in command and any(
+        arg.startswith("PREFLIGHT_ARGS=") and "--bitbake" in arg for arg in command
+    ):
+        raise ValueError(
+            "Run BitBake preflight directly; it manages its own build admission"
+        )
+    is_build = bool(BUILD_TARGETS & set(command))
+    if is_build:
         busy = running_builds()
         if busy:
             raise RuntimeError(
@@ -441,7 +462,10 @@ def start(args):
         "KAS_REPO_REF_DIR",
     }
     env = {k: os.environ[k] for k in names if k in os.environ}
-    env.setdefault("KAS_WORK_DIR", str(root / ".kas"))
+    if (root / ".git").is_file():
+        env["KAS_WORK_DIR"] = str(root / ".kas")
+    else:
+        env.setdefault("KAS_WORK_DIR", str(root / ".kas"))
     build = root / "build" / board
     run_id = (
         dt.datetime.now(dt.UTC).strftime("%Y%m%dT%H%M%SZ")
@@ -461,6 +485,7 @@ def start(args):
         "worktree": str(root),
         "board": board,
         "build_dir": str(build),
+        "host_lock": str(host_lock_path()) if is_build else None,
         "source": git_state(root, run),
         "parent": parent,
         "artifacts": args.artifact,

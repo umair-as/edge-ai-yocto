@@ -1,6 +1,6 @@
 ---
 name: pr-ready
-description: "Take a finished branch to an open PR: hardware-validation gate, make check (and targeted preflight for changes since the last passing build), diff and commit-message hygiene, a purpose-first review by a different model against the evidence, then a short PR body with the RESULT line. Operator-invoked only."
+description: "Take a finished branch to an open PR: hardware-validation gate, make check (and BitBake evidence for the build inputs that changed), diff and commit-message hygiene, a purpose-first review by a different model against the evidence, then a short PR body with the RESULT line. Operator-invoked only."
 disable-model-invocation: true
 metadata:
   argument-hint: "[branch]"
@@ -24,13 +24,16 @@ them.
 
 3. **Gates.**
    - `make check`: keep the final `RESULT:` line verbatim.
-   - `make preflight BOARD=<board> PREFLIGHT_ARGS=--bitbake` when the change
-     can break parsing or a build (recipes, kas, classes, distro or machine
-     conf). After a passing build of the same board and composition, pass
-     `--base <commit>` with the build's source commit from its agent-build
-     `run.json`: preflight then selects checks only for paths changed since
-     that build, and none when no build input changed. A dev build does not
-     cover the prod kernel gate. One build per host: coordinate first.
+   - BitBake evidence when the change can break parsing or a build (recipes,
+     kas, classes, distro or machine conf): a passing build of the affected
+     recipes or image from the same inputs, or else `make preflight
+     BOARD=<board> PREFLIGHT_ARGS=--bitbake`. A plan, or a run that reports
+     nothing run, is not evidence. Do not repeat coverage a later build from
+     the same inputs gives. Use `--base <commit>` to narrow checks against a
+     passing producer only when its recorded source was clean and you can match the board,
+     image tier, kas composition, local overlay and resolved layer inputs.
+     A prior dirty build or incomplete identity calls for branch-wide
+     preflight. A dev build does not cover the prod kernel gate.
 
 4. **Hygiene** over `git diff origin/main...HEAD` and
    `git log origin/main..HEAD`:
@@ -52,9 +55,9 @@ them.
    counts as a finding. The review answers first: what problem does the
    change solve, does the diff solve it, and what behaviour or coverage does
    it remove, and is that intended? Correctness comes after. Fix what it
-   confirms; re-run `make check` if anything changed, and the preflight only
-   if a fix touched build inputs. Record the verdict in the task's evidence
-   trail, not in a PR comment.
+   confirms; re-run `make check` if anything changed, and the BitBake
+   evidence only if a fix touched build inputs. Record the verdict in the
+   task's evidence trail, not in a PR comment.
 
 6. **PR.** Ask the operator before pushing. Body: what changed and why in a
    few lines, how it was validated, a **Workflow** section, and the `RESULT:`

@@ -13,13 +13,16 @@
 #   upstream layer in-tree. Sourcing this file once per shell session
 #   lifts the same env into shell scope and avoids the in-tree pollution.
 #
-# Defaults match the Makefile's KAS_REPO_REF_DIR and KAS_WORK_DIR. Operators with a
-# different layout can pre-set either variable before sourcing — the
-# `${VAR:-default}` form leaves any existing value alone.
+# Defaults match Make. The reference cache can be shared. A linked checkout
+# always uses its own layer clones, even when the shell came from another tree.
 
 _EDGE_REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-export KAS_WORK_DIR="${KAS_WORK_DIR:-${_EDGE_REPO_ROOT}/.kas}"
+if [ -f "${_EDGE_REPO_ROOT}/.git" ]; then
+    export KAS_WORK_DIR="${_EDGE_REPO_ROOT}/.kas"
+else
+    export KAS_WORK_DIR="${KAS_WORK_DIR:-${_EDGE_REPO_ROOT}/.kas}"
+fi
 export KAS_REPO_REF_DIR="${KAS_REPO_REF_DIR:-/mnt/yocto-nvme/layers-wrynose}"
 # build/<BOARD>/, as the Makefile resolves it. Always derived from BOARD: an
 # inherited KAS_BUILD_DIR (direnv, a shell used for another board) would run
