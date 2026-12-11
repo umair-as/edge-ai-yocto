@@ -72,7 +72,6 @@ BUILD_TARGETS = {
     "shell",
     "kernel-config-export",
     "kernel-hardening-check",
-    "kernel-hash",
     "bootchain-bundle",
     "bootloader-package",
 }

@@ -109,27 +109,6 @@ unit_state_class() {
 # (IDX LINK TYPE OPERATIONAL SETUP) for one link, read from stdin.
 netlink_field() { awk -v i="$1" -v c="$2" '$2==i{print $c}'; }
 
-# kconfig_mismatches <list> <config>: one "SYMBOL want got" line per entry of
-# an expectation list (kernel fragment syntax: CONFIG_X=y|m|<value>, or
-# "# CONFIG_X is not set") that the kernel config does not satisfy. Absent and
-# "is not set" both read as n.
-kconfig_mismatches() {
-    awk '
-        FNR == NR {
-            sub(/\r$/, "")
-            if ($0 ~ /^CONFIG_[A-Za-z0-9_]+=/) { k=$0; sub(/=.*/, "", k); v=$0; sub(/^[^=]*=/, "", v); have[k]=v }
-            next
-        }
-        { sub(/\r$/, ""); sub(/[ \t]+$/, ""); s=""; w="" }
-        /^# CONFIG_[A-Za-z0-9_]+ is not set$/ { s=$2; w="n" }
-        /^CONFIG_[A-Za-z0-9_]+=/ { s=$0; sub(/=.*/, "", s); w=$0; sub(/^[^=]*=/, "", w) }
-        s != "" { g = (s in have) ? have[s] : "n"; if (g != w) print s, w, g }
-    ' "$2" "$1"
-}
-
-# kconfig_count <list>: number of expectations in a list.
-kconfig_count() { [ -r "$1" ] || { echo 0; return; }; grep -cE '^(CONFIG_[A-Za-z0-9_]+=|# CONFIG_[A-Za-z0-9_]+ is not set)' "$1" 2>/dev/null || true; }
-
 # ---------------- image facts (read once; modules use these, not literals) ----------------
 
 edge_accel_probe() {

@@ -28,7 +28,15 @@ zstdcat build/<board>/tmp/deploy/images/<machine>/edge-image-dev-<machine>.rootf
 The card does not have to leave the board. A QSPI-booted U-Boot exports the module
 microSD over the USB OTG port as a mass-storage disk:
 
-1. Host: `scripts/dev/ums-host-guard.sh on`, so the desktop does not mount the disk.
+1. Host: install the udev rule below, so the desktop does not mount the disk. `ums` has no
+   read-only mode.
+
+   ```
+   # /etc/udev/rules.d/99-edge-uboot-ums-ignore.rules
+   SUBSYSTEM=="block", ENV{ID_VENDOR_ID}=="0000", ENV{ID_MODEL_ID}=="0000", ENV{UDISKS_IGNORE}="1", ENV{UDISKS_AUTO}="0"
+   ```
+
+   Then `sudo udevadm control --reload`; delete the file and reload to undo.
 2. Board powered off: SW11 `OFF, OFF, OFF, ON` (QSPI), SW1-2 ON (microSD on SDHI0).
 3. Stop autoboot ([serial console](serial-console.md) `stop-autoboot`, started before
    power-on), then `ums 0 mmc 0`.

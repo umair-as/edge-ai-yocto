@@ -145,7 +145,7 @@ data encryption, or boot-chain anti-rollback. Those remain separate controls.
 - Encrypted bundles completed build and on-target validation 2026-09-04: a
   transition release (encryption-ready, format still `verity`) and a crypt
   release both installed over ordinary OTA on RZ/V2L hardware, booted, and
-  passed `edge-verity-check.sh`/`edge-smoke-test.sh` on both slots. The
+  passed the verity and smoke check suites on both slots. The
   gap this closed was a real defect, not just missing test coverage:
   `rauc encrypt`'s internal signature self-verify never loads
   `system.conf`, so it falls back to OpenSSL's default S/MIME-sign purpose

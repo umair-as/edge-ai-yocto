@@ -163,11 +163,6 @@ recovery below.
   file-backed eMMC and a replay of RAUC's install order: authorization, mixed bundles,
   hook and handler declarations, image, variant, pin, board state, anchor and
   read-back cases.
-- `scripts/ci/rauc-boot-emmc-hooks-test.sh <rauc source>` builds RAUC 1.15.2 stock and
-  patched and runs its boot-emmc handler with a real hook and with the guard slot hook
-  (LD_PRELOAD stand-in for the eMMC ioctls and sysfs). Stock fails the hooked cases;
-  patched passes all, including "post-install fails → no EXT_CSD switch" and
-  "pre-install fails → both partitions unchanged".
 
 ## rzv2l-bootloader-update (QSPI, eSD, eMMC `boot0`)
 

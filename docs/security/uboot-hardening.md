@@ -418,19 +418,6 @@ the signed cmdline (step 2 below). It is not the target posture.
 The kernel rebuild is needed only for step (3) if taken — steps (1)+(2)
 are recipe + env edits.
 
-#### Smoke check
-
-The smoke script flags the interim state correctly:
-
-```
-warn  "kernel lockdown blocking unsigned modules (N dmesg hits) —
-       declared dev-tier interim per task #58 (sign mmngr/vspm/* +
-       lockdown=integrity); current cfg has FORCE_NONE so this
-       message means the build state drifted"
-```
-
-(Reworded — see `scripts/dev/edge-smoke-test.sh`.)
-
 ### Production env writeable allowlist
 
 `CONFIG_ENV_WRITEABLE_LIST=y` + `CFG_ENV_FLAGS_LIST_STATIC` would lock

@@ -195,7 +195,7 @@ Notes:
 **Status: on by default, hardware-validated 2026-09-04.** A transition release
 (encryption-ready image, bundle still `verity`) and a crypt release both
 installed over ordinary OTA on RZ/V2L hardware — not a reflash — booted, and
-passed `edge-verity-check.sh`/`edge-smoke-test.sh` on both slots. `system.conf`
+passed the verity and smoke check suites on both slots. `system.conf`
 carries `bundle-formats=verity crypt` and an `[encryption]` block, the
 recipient key installs as `/etc/ota/bundle-decrypt.key` with mode `0640`, and
 the kernel side is verified against a built config.

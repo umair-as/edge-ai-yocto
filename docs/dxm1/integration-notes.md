@@ -57,7 +57,7 @@ is also `Type=simple`: it counts as started when the process is exec'd,
 before `/run/dxrt/ipc.sock` exists. The `ExecStartPre` waits up to 60 s for
 the socket; `Restart=on-failure` retries a start that still lost the race,
 and the start limit ends the retries after three attempts, leaving the unit
-`failed` for `edge-smoke-test.sh` to report.
+`failed` for the smoke suite to report.
 
 `--pid=host` shares the host PID namespace: libdxrt's client liveness
 check scans `/proc/*/cmdline` for `dxrtd`, which a private PID namespace
@@ -89,7 +89,7 @@ deployed image.
 
 ## Checks
 
-`scripts/dev/edge-smoke-test.sh` selects its accelerator module from
+The smoke suite (`scripts/dev/edge-checks/`) selects its accelerator module from
 `EDGE_ACCEL` in `/etc/buildinfo`, or from the installed stack
 (`71-edge-dxm1.rules` for DX-M1) on an image that records none. For DX-M1 it
 checks: PCIe endpoint

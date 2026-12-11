@@ -88,7 +88,7 @@ ls /boot/EFI/Linux                            # one entry per slot
 df -h /data                                   # grown to the eMMC
 ```
 
-`scripts/dev/edge-verity-check.sh` checks the verity mapping, the systemd-boot
+The verity suite (`scripts/dev/edge-checks/build.sh verity`) checks the verity mapping, the systemd-boot
 entries, the absence of `BootNext` and loader default variables, and the RAUC
 state.
 

@@ -13,6 +13,18 @@ BRIDGE_NF_EBTABLES_LEGACY BRIDGE_EBT_BROUTE BRIDGE_EBT_T_FILTER
 BRIDGE_EBT_T_NAT NETFILTER_XT_NAT NETFILTER_XT_TARGET_MASQUERADE
 NETFILTER_XT_MATCH_BPF NETFILTER_XTABLES_LEGACY IPVLAN NET_L3_MASTER_DEV"
 
+# kconfig_text: the running kernel's config on stdout; 1 when unreadable.
+# EDGE_KCONFIG names a plain-text config instead (host tests).
+kconfig_text() {
+    if [ -n "${EDGE_KCONFIG:-}" ]; then
+        cat "${EDGE_KCONFIG}" 2>/dev/null
+    elif [ -r /proc/config.gz ]; then
+        gzip -dc /proc/config.gz 2>/dev/null
+    else
+        cat "/boot/config-$(uname -r)" 2>/dev/null
+    fi
+}
+
 chk_nftables_only() {
     local kcfg on="" sym n legacy_mods
     kcfg=$(kconfig_text)

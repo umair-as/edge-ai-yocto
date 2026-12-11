@@ -31,9 +31,8 @@ commit-message check at commit time.
 - shellcheck at warning level on every shell script
 - the ModelPack unit tests, the systemd-boot RAUC backend selftest, the
   commit-message check and preflight mapping selftests, and the on-device
-  check suites selftest (the generated `edge-smoke-test.sh` and
-  `edge-verity-check.sh` match `scripts/dev/edge-checks/`, and the suites'
-  parsers and runner pass on fixtures)
+  check suites selftest (the suites' parsers and runner pass on fixtures, and
+  each suite assembles and runs in all three invocation forms)
 - the build target sets selftest: the Makefile's bitbake-running targets, the
   build launcher's `BUILD_TARGETS` and the parallel-build hook's
   `MAKE_BUILD_TARGETS` name the same targets
