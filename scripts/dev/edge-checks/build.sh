@@ -6,6 +6,7 @@
 #   scripts/dev/edge-checks/build.sh smoke | ssh devel@<board> bash -s
 #   scripts/dev/edge-checks/build.sh verity | ssh devel@<board> bash -s
 set -euo pipefail
+shopt -s inherit_errexit
 
 D=$(cd "$(dirname "$0")" && pwd)
 
@@ -18,12 +19,19 @@ case "${suite}" in
     *) echo "usage: build.sh smoke|verity" >&2; exit 2 ;;
 esac
 
-cat "${D}/${suite}/header.sh"
-printf '\n# ---------------- edge-checks/lib.sh ----------------\n\n'
-body "${D}/lib.sh"
-for m in "${D}/${suite}"/[0-9]*.sh; do
-    printf '\n# ---------------- edge-checks/%s/%s ----------------\n\n' "${suite}" "$(basename "${m}")"
-    body "${m}"
-done
-printf '\n# ---------------- entry point ----------------\n\n'
-printf 'if [ "${EDGE_CHECKS_SOURCE_ONLY:-0}" != 1 ]; then\n    edge_main "$@"\n    exit $?\nfi\n'
+# Built whole before printing: a failed read must not leave a runnable
+# fragment on the pipe to the board.
+assemble() {
+    local m
+    cat "${D}/${suite}/header.sh"
+    printf '\n# ---------------- edge-checks/lib.sh ----------------\n\n'
+    body "${D}/lib.sh"
+    for m in "${D}/${suite}"/[0-9]*.sh; do
+        printf '\n# ---------------- edge-checks/%s/%s ----------------\n\n' "${suite}" "$(basename "${m}")"
+        body "${m}"
+    done
+    printf '\n# ---------------- entry point ----------------\n\n'
+    printf 'if [ "${EDGE_CHECKS_SOURCE_ONLY:-0}" != 1 ]; then\n    edge_main "$@"\n    exit $?\nfi\n'
+}
+script=$(assemble; printf x)
+printf '%s' "${script%x}"
