@@ -10,7 +10,7 @@
 # cmdline, dm-verity, slot FITs/ESP entries, boot env and RAUC slot state.
 #
 # Run as devel (or root); sudo only where required; non-destructive apart
-# from short-lived test containers. Assembled on the host and piped over ssh:
+# from short-lived test containers and, on dev images, one stored core dump. Assembled on the host and piped over ssh:
 #   scripts/dev/edge-checks/build.sh smoke | ssh devel@<board> bash -s
 #   scripts/dev/edge-checks/build.sh smoke | ssh devel@<board> 'EDGE_CHECK_IDS="accel.*" bash -s'
 #   scripts/dev/edge-checks/build.sh smoke | bash -s -- --list

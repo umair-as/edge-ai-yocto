@@ -97,8 +97,10 @@ encryption off.
   device-tree equivalence check.
 - To tell whether a change leaves the kernel alone, `bitbake -S none virtual/kernel`
   writes one `<stamp>.<task>.sigdata.<hash>` file per task; two runs compare by
-  task name, and `bitbake-diffsigs` on two exact files names the change (`-t`
-  compares the two newest files, which can belong to unrelated runs). The
+  task name over the files each run wrote (an old and a new `sigdata` file for
+  one task can sit side by side), and `bitbake-diffsigs` on two exact files
+  names the change (`-t` compares the two newest files, which can belong to
+  unrelated runs). The
   signature run is not free of side effects: OE removes the deploy outputs of
   tasks whose signature changed at runqueue start, although no task runs.
   Every kernel recipe checksums each directory on its `FILESEXTRAPATHS`, so a
