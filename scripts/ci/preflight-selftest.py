@@ -10,11 +10,34 @@ bitbake-tier refusals (held locks, missing kas/local.yml). Runs no BitBake.
 
 import fcntl
 import importlib.util
+import os
 import pathlib
+import shutil
 import subprocess
 import tempfile
 import unittest
 from unittest import mock
+
+# Run from `make preflight BOARD=… JTAG=1`, the outer make hands its variables to
+# every nested make. The cases choose their own.
+for _name in (
+    "MAKEFLAGS",
+    "MFLAGS",
+    "MAKEOVERRIDES",
+    "MAKELEVEL",
+    "BOARD",
+    "LAYOUT",
+    "KAS",
+    "PREFLIGHT_KAS",
+    "EDGE_PROFILE",
+    "SBOM_TUNE",
+    "NETBOOT",
+    "JTAG",
+    "BPF",
+    "OPTEE_EXAMPLES",
+    "BOOTLOADER_UPDATE",
+):
+    os.environ.pop(_name, None)
 
 HERE = pathlib.Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("preflight", HERE / "preflight.py")
@@ -237,11 +260,11 @@ class BoardsAndKas(unittest.TestCase):
                 with self.subTest(collection=d.name):
                     self.assertIn(d.name, pf.COLLECTION_BOARDS)
 
-    def test_make_argv_carries_the_board(self):
+    def test_parse_argv_carries_the_board_and_stack(self):
         p = plan(["kas/base.yml"], board="ventuno-q")
-        self.assertEqual(
-            p.bitbake_checks(), [("parse", ("make", "parse", "BOARD=ventuno-q"))]
-        )
+        [(name, argv)] = p.bitbake_checks()
+        self.assertEqual((name, argv[1]), ("parse", "BOARD=ventuno-q"))
+        self.assertIn("'bitbake -p' " + p.stack, argv[5])
 
     def test_recipe_task_runs_in_the_boards_kas_shell(self):
         p = plan(
@@ -254,7 +277,7 @@ class BoardsAndKas(unittest.TestCase):
         )
         self.assertTrue(
             argv[5].startswith(
-                '. scripts/env.sh >/dev/null && mkdir -p "$KAS_BUILD_DIR" && kas shell -c '
+                '. scripts/env.sh >/dev/null && mkdir -p "$KAS_WORK_DIR" "$KAS_BUILD_DIR" && kas shell -c '
             )
         )
         self.assertIn("'bitbake edge-systemd-presets -c patch'", argv[5])
@@ -368,6 +391,244 @@ class Refusal(unittest.TestCase):
                     self.assertIn(lock, pf.refusal("rzv2l", True, self.repo))
                     # One build per host: another board's run refuses too.
                     self.assertIn(lock, pf.refusal("raspberrypi5", True, self.repo))
+
+    def test_another_layout_than_the_built_one_refuses(self):
+        (self.repo / "kas" / "local.yml").write_text("")
+        stamp = self.repo / "build" / "rzv2l" / "edge-layout"
+        self.assertIsNone(pf.refusal("rzv2l", False, self.repo, "emmc"))
+        stamp.write_text("esd\n")
+        self.assertIn("LAYOUT=esd", pf.refusal("rzv2l", False, self.repo, "emmc"))
+        self.assertIsNone(pf.refusal("rzv2l", False, self.repo, "esd"))
+        # A parse passes no layout.
+        self.assertIsNone(pf.refusal("rzv2l", False, self.repo))
+
+
+class AdmissionAndPlanning(unittest.TestCase):
+    def test_another_layout_stops_before_any_task_except_a_parse(self):
+        patch = (
+            "meta-edge-bsp/recipes-support/edge-systemd-presets/files/90-edge.preset"
+        )
+        base = "kas/base.yml:kas/machines/rzv2l.yml"
+        real = pf.bitbake_preflight
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = pathlib.Path(tmp)
+            (tree / "kas").mkdir()
+            (tree / "kas/local.yml").touch()
+            (tree / "build/rzv2l").mkdir(parents=True)
+            (tree / "build/rzv2l/edge-layout").write_text("esd\n")
+
+            def in_tree(*args):
+                with mock.patch.object(pf, "REPO", tree):
+                    return real(*args)
+
+            for path, stack, code, tasks in (
+                (patch, base + ":kas/boot/emmc.yml", 3, 0),
+                (patch, base, 0, 1),
+                ("kas/base.yml", base + ":kas/boot/emmc.yml", 0, 1),
+            ):
+                with (
+                    self.subTest(path=path, stack=stack),
+                    mock.patch.object(pf, "make_stack", return_value=stack),
+                    mock.patch.object(pf, "host_lock_path", return_value=tree / "l"),
+                    mock.patch.object(pf, "bitbake_preflight", side_effect=in_tree),
+                    mock.patch.object(pf, "run", return_value=0) as run,
+                ):
+                    args = ["--board=rzv2l", "--bitbake", "--paths", path]
+                    self.assertEqual(pf.main(args), code)
+                    self.assertEqual(run.call_count, tasks)
+
+    def test_make_passes_the_tier_and_kas_command(self):
+        prod = "meta-edge-distro/conf/distro/include/edge-profile-prod.inc"
+        kas = "env LABEL='two  words' /x/kas"
+        shown = subprocess.check_output(
+            [
+                *("make", "-s", "preflight", "BOARD=rzv2l", "EDGE_PROFILE=prod"),
+                f"KAS={kas}",
+                f"PREFLIGHT_ARGS=--plan --paths {prod}",
+            ],
+            cwd=pf.REPO,
+            text=True,
+        )
+        self.assertIn("EDGE_PROFILE=prod . scripts/env.sh", shown)
+        self.assertIn(f"&& {kas} shell -c 'bitbake -p'", shown)
+        self.assertNotIn("not covered", shown)
+
+    def test_a_shortened_bitbake_flag_is_refused(self):
+        for flag in ("--bit", "--b"):
+            with (
+                self.subTest(flag=flag),
+                mock.patch.object(pf, "bitbake_preflight") as tier,
+                mock.patch("sys.stderr"),
+                self.assertRaises(SystemExit) as stop,
+            ):
+                pf.main(["--board=rzv2l", flag, "--paths", "kas/base.yml"])
+            self.assertEqual(stop.exception.code, 2)
+            tier.assert_not_called()
+
+    def test_kspp_gate_does_not_stand_in_for_the_requested_parse(self):
+        p = plan(
+            [
+                "meta-edge-distro/conf/distro/include/edge-profile-dev.inc",
+                KERNEL + "files/khc/rzv2l-prod.baseline.json",
+            ]
+        )
+        self.assertEqual(names(p), ["parse", "kernel-hardening-check"])
+
+    def test_host_lock_is_one_path_or_a_refusal(self):
+        paths = set()
+        for seen in (True, False):
+            env = {"XDG_RUNTIME_DIR": "/a", "HOME": "/b"} if seen else {}
+            with (
+                mock.patch.dict(os.environ, env, clear=True),
+                mock.patch.object(pathlib.Path, "is_dir", return_value=seen),
+            ):
+                paths.add(pf.host_lock_path())
+        self.assertEqual(len(paths), 1)
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(
+                pf, "host_lock_path", return_value=pathlib.Path(tmp) / "no/dir/l"
+            ),
+            mock.patch.object(pf, "run") as run,
+        ):
+            args = [
+                "--board=rzv2l",
+                "--bitbake",
+                "--paths",
+                "kas/base.yml",
+            ]
+            self.assertEqual(pf.main(args), 3)
+            run.assert_not_called()
+
+    def test_preflight_refuses_before_starting_any_task(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "host.lock"
+            with mock.patch.object(pf, "host_lock_path", return_value=path):
+                with (
+                    pf.acquire_host_lock(path),
+                    mock.patch.object(pf, "run") as run,
+                    self.assertRaisesRegex(pf.HostBuildBusy, "one build at a time"),
+                ):
+                    pf.bitbake_preflight("raspberrypi5", True, [("parse", ("unused",))])
+                run.assert_not_called()
+                with (
+                    mock.patch.object(pf, "refusal", return_value=None),
+                    mock.patch.object(pf, "run", return_value=0) as run,
+                ):
+                    self.assertEqual(
+                        pf.bitbake_preflight(
+                            "raspberrypi5", True, [("parse", ("dummy",))]
+                        ),
+                        [],
+                    )
+                self.assertEqual(run.call_args.args, (("dummy",),))
+                self.assertEqual(len(run.call_args.kwargs["pass_fds"]), 1)
+
+    def test_plan_from_make_carries_board_flag_and_layout(self):
+        plan = subprocess.check_output(
+            [
+                "make",
+                "--no-print-directory",
+                "-s",
+                "preflight",
+                "BOARD=rzv2l",
+                "JTAG=1",
+                "LAYOUT=emmc",
+                "PREFLIGHT_ARGS=--plan --paths kas/jtag-debug.yml",
+            ],
+            cwd=pf.REPO,
+            text=True,
+        )
+        self.assertIn("kas/machines/rzv2l.yml", plan)
+        self.assertIn("kas/jtag-debug.yml:kas/boot/emmc.yml", plan)
+        self.assertIn("[bitbake] parse", plan)
+
+    def test_nothing_runs_without_bitbake(self):
+        for extra in ([], ["--plan"], ["--plan", "--bitbake"]):
+            with self.subTest(extra=extra), mock.patch.object(pf, "run") as run:
+                args = ["--board=rzv2l", *extra, "--paths", "kas/base.yml"]
+                self.assertEqual(pf.main(args), 0)
+                run.assert_not_called()
+
+    def test_linked_worktree_ignores_foreign_directories_and_checks_caches(self):
+        seeder = subprocess.check_output(
+            ["git", "ls-files", "*/seed-and-verify.sh"], cwd=pf.REPO, text=True
+        ).strip()
+        with tempfile.TemporaryDirectory() as tmp:
+            main = pathlib.Path(tmp)
+            peer = main / "peer"
+            (peer / "scripts").mkdir(parents=True)
+            (peer / "kas/machines").mkdir(parents=True)
+            (peer / "kas/machines/raspberrypi5.yml").touch()
+            (peer / ".git").write_text("gitdir: ../somewhere\n")
+            shutil.copyfile(pf.REPO / "Makefile", peer / "Makefile")
+            for root in (main, peer):
+                (root / "scripts").mkdir(exist_ok=True)
+                (root / "kas").mkdir(exist_ok=True)
+                shutil.copyfile(pf.REPO / "scripts/env.sh", root / "scripts/env.sh")
+            (main / "kas/local.yml").write_text("main overlay\n")
+            fake_kas = main / "kas-stub"
+            fake_kas.write_text(
+                "#!/bin/sh\n"
+                'test "$KAS_WORK_DIR" = "$PWD/.kas" && '
+                'test "$KAS_BUILD_DIR" = "$PWD/build/raspberrypi5" || exit 7\n'
+                'printf \'DL_DIR="%s"\\nSSTATE_DIR="%s"\\n\' "$DL_DIR" "$SSTATE_DIR"\n'
+            )
+            fake_kas.chmod(0o755)
+            (main / "kas-bin").mkdir()
+            (main / "kas-bin/kas").symlink_to(fake_kas)
+            env = os.environ | {
+                "PATH": f"{main}/kas-bin:{os.environ['PATH']}",
+                "BOARD": "raspberrypi5",
+                "KAS_WORK_DIR": str(main / "foreign-layers"),
+                "KAS_BUILD_DIR": str(main / "foreign-build"),
+                "DL_DIR": str(main / "downloads"),
+                "SSTATE_DIR": str(main / "sstate"),
+            }
+            for cache in ("downloads", "sstate"):
+                (main / cache).mkdir()
+            subprocess.run(
+                ["make", "--no-print-directory", "shell", f"KAS_WORK_DIR={main}/wrong"],
+                cwd=peer,
+                env=env,
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                ["bash", "-c", ". scripts/env.sh >/dev/null && kas"],
+                cwd=peer,
+                env=env,
+                check=True,
+                capture_output=True,
+            )
+            cmd = ["bash", str(pf.REPO / seeder), str(peer)]
+            good = subprocess.run(
+                cmd, cwd=main, env=env, capture_output=True, text=True
+            )
+            self.assertEqual(good.returncode, 0, good.stdout + good.stderr)
+            self.assertEqual((peer / "kas/local.yml").read_text(), "main overlay\n")
+            (peer / "kas/local.yml").write_text("worktree-specific overlay\n")
+            (peer / "sstate").mkdir()
+            for sstate, why in (
+                (f"{peer}/build/rzv2l/sstate", "inside the worktree"),
+                # ${TOPDIR}/../../sstate, the shape kas/local.yml.example shows.
+                (f"{peer}/build/rzv2l/../../sstate", "inside the worktree"),
+                (f"{main}/unmounted/sstate", "does not exist"),
+            ):
+                with self.subTest(sstate=sstate):
+                    bad = subprocess.run(
+                        cmd,
+                        cwd=main,
+                        env=env | {"SSTATE_DIR": sstate},
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertEqual(bad.returncode, 2, bad.stdout + bad.stderr)
+                    self.assertIn(why, bad.stdout)
+            self.assertEqual(
+                (peer / "kas/local.yml").read_text(), "worktree-specific overlay\n"
+            )
+            self.assertFalse((main / "foreign-layers").exists())
 
 
 if __name__ == "__main__":

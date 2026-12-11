@@ -72,7 +72,7 @@ does not evaluate.
 
 Docs describe the method, the decision and how to reproduce the number. The
 numbers themselves live in dated evidence: the CVE evidence store, release
-records, commit bodies (AGENTS.md "Put the result in the commit body"). An ADR
+records, commit bodies (AGENTS.md "Validating behaviour changes"). An ADR
 may cite a count as decision context when it is labelled "at decision time"
 with its date and source, because the decision does not change when the count
 does.

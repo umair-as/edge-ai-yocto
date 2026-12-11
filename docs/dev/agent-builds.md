@@ -33,7 +33,7 @@ the command names no `BOARD=`, the launcher adds the one from the environment
 |---|---|
 | `--worktree PATH` | build another checkout |
 | `--parent RUN` | run id (or directory) of the run this one resumes or retries; recorded as `parent` in `run.json` and shown by `list` |
-| `--artifact GLOB` | glob relative to the checkout, repeatable; when make exits 0 the matching files are hashed into `result.json` |
+| `--artifact GLOB` | glob relative to the checkout, repeatable; on an uninterrupted exit 0, matching files are hashed into `result.json` |
 | `--linger SECONDS` | how long the finished session stays open (default 600; `AGENT_BUILD_LINGER` sets the default) |
 
 ```bash
@@ -117,7 +117,7 @@ It shows the newest 20; `--limit 0` shows all.
 
 | File | Content |
 |---|---|
-| `run.json` | command, board, build directory, worktree, tmux session, socket and build pane id (`pane`), forwarded environment, `parent`, `artifacts` globs, `local_utc_offset`, and `source` (below) |
+| `run.json` | command, board, build directory, worktree, host lock path for build targets, tmux session, socket and build pane id (`pane`), forwarded environment, `parent`, `artifacts` globs, `local_utc_offset`, and `source` (below) |
 | `source.patch` | a dirty tree's difference from `HEAD`, untracked files included |
 | `started.json` | written when make actually started: start time, the runner's pid, and `disk`: free and total bytes of the build directory and of the `DL_DIR`, `SSTATE_DIR` and `TMPDIR` that `kas/local.yml` sets |
 | `result.json` | make's exit code, finish time, `duration_seconds`, and the summary (below) |
@@ -182,7 +182,7 @@ The summary fields are read from `terminal.log` when make ends:
 | `errors` | the first five distinct `ERROR:` lines |
 | `make_error` | make's last `make: ***` line |
 | `stop` | the `stop-request.json` content, when the run was stopped with `stop` |
-| `artifacts` | for each `--artifact` glob, after exit 0: path, size, modification time and sha256 of up to 20 matching files |
+| `artifacts` | for each `--artifact` glob after an uninterrupted exit 0: path, size, modification time and sha256 of up to 20 matching files. The glob can include files already present before the run. |
 
 `kind` is decided in this order for a non-zero exit: `interrupted` (the
 supervisor saw Ctrl-C, make died from a signal, or the log has `Keyboard
@@ -199,12 +199,23 @@ summary, `status` derives one from the log.
 
 ## One build at a time
 
-The launcher refuses a target that runs bitbake (`dev`, `bundle`, `parse`, …)
-while any bitbake or kas process runs on the host, whatever its board: the
-constraint is host resources. It also holds `build/<BOARD>/.agent-build.lock`
-for the whole run, so two launcher runs never share a build directory. Direct
-`make` or `kas` invocations do not take that lock; bitbake's own lock still
-applies. Never remove bitbake's lock automatically.
+For recognized BitBake targets (`dev`, `bundle`, `parse`, …), the launcher
+checks for running BitBake and kas processes. Its runner also takes a
+nonblocking host lock before publishing readiness, closing the race between
+two launcher starts before either runs BitBake. The lock spans boards and
+checkouts for the same user and lock path. BitBake preflight takes the same
+lock directly. The default is `.cache/edge-agent-build.lock` in the account's
+home directory, whatever the environment says. A session that cannot write it
+is refused. One whose sandbox replaces the home directory must share a file
+through `EDGE_BUILD_HOST_LOCK`, set to that same file for every participant. For coordination with other launchers,
+operators can configure all participants to use one absolute lock path
+(`EDGE_BUILD_HOST_LOCK` for Edge).
+
+The runner also takes `build/<BOARD>/.agent-build.lock`. It passes both held
+descriptors to Make and releases them before the terminal lingers. Plain
+Make build targets and raw kas or BitBake calls bypass cooperative admission.
+BitBake's own directory lock still applies. Claude Code's pre-tool guard
+adds a process check on recognized shell commands. Never remove a held lock.
 
 ## Stop a build
 
@@ -235,7 +246,7 @@ without a reason.
 
 A finished run's session stays open for the linger period (default 600 s) so
 its pane can still be read, then closes by itself; Ctrl-C in the pane closes it
-at once. The build directory lock is released when make ends, before the linger
+at once. The launcher locks are released after make ends, before the linger
 period. The run directory and `terminal.log` stay. A runner that dies without
 recording a result leaves its dead pane in place for inspection.
 

@@ -78,7 +78,7 @@ slow "VENTUNO Q flash tool selftest" \
     '^scripts/(dev/ventunoq-flash\.py|ci/ventunoq-flash-selftest\.py)$' \
     python3 scripts/ci/ventunoq-flash-selftest.py
 # Dummy make targets in tmux sessions on a socket of the test's own.
-slow "build launcher selftest" '^scripts/agent-build/' \
+slow "build launcher selftest" '^scripts/(agent-build/|ci/build_lock\.py$)' \
     python3 scripts/agent-build/test-agent-build.py
 # pytest from the host when installed, else an ephemeral uv environment.
 run_evidence_tests() {

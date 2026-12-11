@@ -2,21 +2,20 @@
 # SPDX-License-Identifier: MIT
 """Map changed paths to the cheapest check that exercises them.
 
-Run before an image build. A broken patch or kernel fragment caught here costs
-minutes; caught by the image build it costs the whole build.
+Optional, for cheap evidence before an expensive build. A broken patch or kernel
+fragment caught here costs minutes; caught by the image build it costs the whole
+build. Building the changed recipe itself already covers more than this does.
 
-Two tiers:
-  host     scripts/ci/check.sh (repo invariants, shellcheck, host selftests).
-           No BitBake. Always run unless --no-host.
-  bitbake  one targeted task per affected area for --board: do_patch on the
-           touched recipes, kernel do_configure, the KSPP gate, or a parse.
-           Run only with --bitbake. Refused while any board's build directory
-           is in use (one build per host), and when kas/local.yml is missing
-           (no shared DL_DIR/SSTATE_DIR: a cold build) unless --allow-cold.
+By default prints the plan and runs nothing. With --bitbake, runs one targeted
+task per affected area for --board: do_patch on the touched recipes, kernel
+do_configure, the KSPP gate, or a parse. Refused while a build holds the host
+lock or a build directory of this checkout, for a layout other than the one the
+build directory holds, and when kas/local.yml is missing (no shared
+DL_DIR/SSTATE_DIR: a cold build) unless --allow-cold.
 
 A path that the --board run does not exercise is reported as not covered,
 with the reason: another board's dynamic layer or board include, a kas
-fragment outside the board's default chain, a kernel fragment gated by a make
+fragment outside the selected stack, a kernel fragment gated by a make
 flag, a shared files/ directory applied by another board's recipe. A recipe
 whose COMPATIBLE_MACHINE lists only other boards' machines is left out with a
 note; image and bundle recipes get a parse only.
@@ -26,10 +25,10 @@ Changed paths default to everything since the merge base with origin/main
 --base REF compares against REF instead; --paths takes a list.
 
   scripts/ci/preflight.py [--plan] [--bitbake] [--board B] [--allow-cold]
-                          [--no-host] [--base REF | --paths P ...]
+                          [--base REF | --paths P ...]
 
-Exit status: 0 the selected checks passed (or --plan), 1 a check failed,
-3 the bitbake tier was refused.
+Exit status: 0 the checks passed, or none ran (plan only, or no
+check applies; the last line says which), 1 a check failed, 3 the BitBake tasks were refused.
 """
 
 import argparse
@@ -41,6 +40,8 @@ import shlex
 import subprocess
 import sys
 from dataclasses import dataclass, field
+
+from build_lock import HostBuildBusy, acquire_host_lock, host_lock_path
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 LAYERS = ("meta-edge-bsp/", "meta-edge-distro/")
@@ -87,9 +88,17 @@ def board_machine(board):
     return m.group(1) if m else board
 
 
-def kas_chain(board):
-    """kas files the default `make <target> BOARD=<board>` composes."""
-    todo, seen = ["kas/base.yml", f"kas/machines/{board}.yml"], set()
+def make_stack(board):
+    return subprocess.check_output(
+        ("make", "--no-print-directory", "-s", "stack", f"BOARD={board}"),
+        cwd=REPO,
+        text=True,
+    ).strip()
+
+
+def kas_chain(stack):
+    """Files reached by the selected Make composition."""
+    todo, seen = stack.split(":"), set()
     while todo:
         f = todo.pop()
         if f in seen or not (REPO / f).is_file():
@@ -106,28 +115,30 @@ def kas_chain(board):
     return seen
 
 
-def kas_task(board, task):
-    """argv running `bitbake <task>` in the kas shell `make` would compose for board."""
-    chain = f"kas/base.yml:kas/machines/{board}.yml"
-    if (REPO / "kas" / "local.yml").is_file():
-        chain += ":kas/local.yml"
-    # The layout stamped in the build dir, as the Makefile's STACK reuses it.
-    stamp = REPO / "build" / board / "edge-layout"
-    layout = stamp.read_text().strip() if stamp.is_file() else "esd"
-    if layout != "esd" and (REPO / "kas" / "boot" / f"{layout}.yml").is_file():
-        chain += f":kas/boot/{layout}.yml"
+def stack_layout(stack):
+    """On-disk layout a composition selects; esd is the one without a fragment."""
+    m = re.search(r"(?:^|:)kas/boot/([^:/]+)\.yml(?::|$)", stack)
+    return m.group(1) if m else "esd"
+
+
+def kas_task(plan, task):
+    """argv running `bitbake <task>` in the kas shell `make` would compose."""
     # kas refuses a KAS_BUILD_DIR that does not exist.
     shell = (
-        '. scripts/env.sh >/dev/null && mkdir -p "$KAS_BUILD_DIR" && '
-        f"kas shell -c {shlex.quote('bitbake ' + task)} {chain}"
+        '. scripts/env.sh >/dev/null && mkdir -p "$KAS_WORK_DIR" "$KAS_BUILD_DIR" && '
+        f"{plan.kas} shell -c {shlex.quote('bitbake ' + task)} {shlex.quote(plan.stack)}"
     )
-    return ("env", f"BOARD={board}", "EDGE_PROFILE=dev", "bash", "-c", shell)
+    env = (f"BOARD={plan.board}", f"EDGE_PROFILE={plan.profile}")
+    return ("env", *env, "bash", "-c", shell)
 
 
 @dataclass
 class Plan:
     board: str
+    stack: str
     machine: str = ""
+    profile: str = "dev"
+    kas: str = "kas"  # command as make runs it; may carry arguments
     chain: set = field(default_factory=set)
     recipes: set = field(default_factory=set)
     kernel: bool = False
@@ -147,21 +158,22 @@ class Plan:
         out = []
         if self.recipes:
             task = " ".join(sorted(self.recipes)) + " -c patch"
-            out.append(("recipe-patch", kas_task(self.board, task)))
+            out.append(("recipe-patch", kas_task(self, task)))
         if self.kernel:
             out.append(
                 (
                     "kernel-configure",
-                    kas_task(self.board, "virtual/kernel -c configure"),
+                    kas_task(self, "virtual/kernel -c configure"),
                 )
             )
+        # Any task above parses the whole layer set first. The KSPP gate below
+        # runs its own tier, so its parse does not stand in for this one.
+        if self.parse and not out:
+            out.append(("parse", kas_task(self, "-p")))
         if self.khc:
             out.append(
                 ("kernel-hardening-check", ("make", "kernel-hardening-check", b))
             )
-        # Any targeted task parses the whole layer set first.
-        if self.parse and not out:
-            out.append(("parse", ("make", "parse", b)))
         return out
 
     def skip(self, path, why):
@@ -392,10 +404,10 @@ def classify(path, plan):
         )
         return
     m = re.match(r"^meta-edge-distro/conf/distro/include/edge-profile-(.+)\.inc$", path)
-    if m and m.group(1) != "dev":
+    if m and m.group(1) != plan.profile:
         plan.skip(
             path,
-            f"loaded only with EDGE_PROFILE={m.group(1)} (make parse EDGE_PROFILE={m.group(1)})",
+            f"loaded only with EDGE_PROFILE={m.group(1)} (make preflight EDGE_PROFILE={m.group(1)})",
         )
         return
     m = re.match(r"^meta-edge-distro/classes/edge-ab-(.+)\.bbclass$", path)
@@ -428,7 +440,7 @@ def classify(path, plan):
         elif path.endswith((".yml", ".yaml")):
             plan.skip(
                 path,
-                "not in this board's default kas chain (a make flag or another board)",
+                "outside the selected kas stack (check flags and board)",
             )
         else:
             plan.unmapped.append(path)
@@ -466,11 +478,15 @@ def classify(path, plan):
         plan.unmapped.append(path)
 
 
-def build_plan(paths, board, exclude=()):
+def build_plan(paths, board, exclude=(), profile="dev", kas="kas"):
+    stack = make_stack(board)
     plan = Plan(
         board=board,
+        stack=stack,
         machine=board_machine(board),
-        chain=kas_chain(board),
+        profile=profile,
+        kas=kas,
+        chain=kas_chain(stack),
         exclude=set(exclude),
     )
     for p in sorted(set(paths)):
@@ -521,12 +537,14 @@ def lock_held(path):
     return False
 
 
-def refusal(board, allow_cold, repo=REPO):
-    """Reason the bitbake tier must not run now, or None.
+def refusal(board, allow_cold, repo=None, layout=None):
+    """Reason the BitBake tasks must not run now, or None.
 
     Locks are probed with flock, not by existence: bitbake.lock stays behind
     after a clean exit (`make clean-lock`), and a stale file must not block.
+    layout is the one the tasks would build; None when they only parse.
     """
+    repo = repo or REPO
     # One build per host, whatever the board: probe every board's build dir.
     for build in sorted(d for d in (repo / "build").glob("*") if d.is_dir()):
         rel = build.relative_to(repo).as_posix()
@@ -534,6 +552,13 @@ def refusal(board, allow_cold, repo=REPO):
             return f"{rel}/.agent-build.lock is held (an agent-build.py run is active)"
         if lock_held(build / "bitbake.lock"):
             return f"{rel}/bitbake.lock is held (a BitBake server is running)"
+    stamp = repo / "build" / board / "edge-layout"
+    built = stamp.read_text().strip() if stamp.is_file() else ""
+    if layout and built and layout != built:
+        return (
+            f"build/{board} is built for LAYOUT={built}, not {layout}; drop LAYOUT, "
+            "or switch the tree with a build target and LAYOUT_CHANGE=1 first"
+        )
     if not allow_cold and not (repo / "kas" / "local.yml").is_file():
         return (
             "kas/local.yml is missing: no shared DL_DIR/SSTATE_DIR, so the tasks "
@@ -542,14 +567,28 @@ def refusal(board, allow_cold, repo=REPO):
     return None
 
 
-def run(argv):
+def run(argv, *, pass_fds=()):
     print("  $ " + shlex.join(argv), flush=True)
-    return subprocess.run(argv, cwd=REPO, check=False).returncode
+    return subprocess.run(argv, cwd=REPO, check=False, pass_fds=pass_fds).returncode
+
+
+def bitbake_preflight(board, allow_cold, checks, layout=None):
+    with acquire_host_lock(host_lock_path()) as lock:
+        why = refusal(board, allow_cold, layout=layout)
+        if why:
+            raise HostBuildBusy(why)
+        failed = []
+        for name, argv in checks:
+            print(f"\n== bitbake: {name}", flush=True)
+            if run(argv, pass_fds=(lock.fileno(),)) != 0:
+                failed.append(name)
+        return failed
 
 
 def report(plan, paths, ran_bitbake):
     docs = f", {plan.docs} doc-only skipped" if plan.docs else ""
     print(f"preflight: {len(paths)} changed path(s){docs}, board {plan.board}")
+    print(f"  kas stack: {plan.stack} (EDGE_PROFILE={plan.profile})")
     if not paths:
         print(
             "  WARNING: no changed paths, so nothing is checked; give --base REF or --paths"
@@ -577,19 +616,26 @@ def report(plan, paths, ran_bitbake):
             print(f"    ... {len(plan.unmapped) - 15} more")
     if plan.bitbake_checks() and not ran_bitbake:
         print(
-            "  bitbake tier not run (pass --bitbake, or PREFLIGHT_ARGS=--bitbake via make)"
+            "  plan only, nothing run (--bitbake, or PREFLIGHT_ARGS=--bitbake via make)"
         )
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--plan", action="store_true", help="print the plan, run nothing")
-    ap.add_argument("--bitbake", action="store_true", help="also run the bitbake tier")
+    # No abbreviations: the launcher and the build hook look for --bitbake itself.
+    ap = argparse.ArgumentParser(
+        description=__doc__.split("\n\n")[0], allow_abbrev=False
+    )
+    ap.add_argument(
+        "--plan", action="store_true", help="print the plan, run nothing (default)"
+    )
+    ap.add_argument(
+        "--bitbake", action="store_true", help="run the planned BitBake tasks"
+    )
     ap.add_argument("--board", default=os.environ.get("BOARD", "rzv2l"), choices=BOARDS)
+    ap.add_argument("--profile", default="dev", help="EDGE_PROFILE of the tasks")
     ap.add_argument(
         "--allow-cold", action="store_true", help="run without kas/local.yml"
     )
-    ap.add_argument("--no-host", action="store_true", help="skip scripts/ci/check.sh")
     ap.add_argument(
         "--exclude-recipe",
         action="append",
@@ -606,32 +652,31 @@ def main(argv=None):
     )
     args = ap.parse_args(argv)
 
+    # From the environment: KAS= may carry quotes that a recipe line would break.
+    kas = os.environ.get("PREFLIGHT_KAS") or "kas"
     paths = sorted(set(args.paths)) if args.paths else changed_paths(args.base)
-    plan = build_plan(paths, args.board, args.exclude_recipe)
-    report(plan, paths, args.bitbake)
-    if args.plan:
-        return 0
-
-    failed = []
-    if not args.no_host:
-        print("\n== host: scripts/ci/check.sh", flush=True)
-        if run(["scripts/ci/check.sh"]) != 0:
-            failed.append("host")
+    try:
+        plan = build_plan(paths, args.board, args.exclude_recipe, args.profile, kas)
+    except subprocess.CalledProcessError:
+        print("preflight: could not resolve the Make composition", file=sys.stderr)
+        return 1
+    report(plan, paths, args.bitbake and not args.plan)
 
     checks = plan.bitbake_checks()
-    if args.bitbake and checks:
-        why = refusal(args.board, args.allow_cold)
-        if why:
-            print(f"\npreflight: bitbake tier refused: {why}", file=sys.stderr)
-            print(
-                "  Coordinate with whoever owns the build; never remove a lock.",
-                file=sys.stderr,
-            )
-            return 3
-        for name, argv_ in checks:
-            print(f"\n== bitbake: {name}", flush=True)
-            if run(list(argv_)) != 0:
-                failed.append(name)
+    if args.plan or not args.bitbake:
+        return 0
+    if not checks:
+        print("\npreflight: no BitBake check applies; nothing run")
+        return 0
+
+    # A parse leaves no layout-specific work in the tree, as for `make parse`.
+    parse_only = [name for name, _ in checks] == ["parse"]
+    layout = None if parse_only else stack_layout(plan.stack)
+    try:
+        failed = bitbake_preflight(args.board, args.allow_cold, checks, layout)
+    except (HostBuildBusy, OSError) as exc:
+        print(f"\npreflight: BitBake tasks refused: {exc}", file=sys.stderr)
+        return 3
 
     gap = (
         f"; {len(plan.not_covered)} path(s) not covered on {args.board}"
@@ -640,7 +685,11 @@ def main(argv=None):
     )
     print(
         "\npreflight: "
-        + ("FAILED: " + ", ".join(failed) if failed else "all selected checks passed")
+        + (
+            "FAILED: " + ", ".join(failed)
+            if failed
+            else f"{len(checks)} BitBake check(s) passed"
+        )
         + gap
     )
     return 1 if failed else 0

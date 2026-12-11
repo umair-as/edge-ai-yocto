@@ -297,7 +297,7 @@ dir + a SRC_URI wire is fine. Confirm portability by checking the
 source project's `build/<BOARD>/tmp/work/<recipe>/<version>/` already contains
 the patches applied against a matching version line.
 
-Reach for the `devtool-workflow` skill (listed in `CLAUDE.md`) when:
+Reach for the `devtool-workflow` skill when:
 
 - **A harvested patch rejects at `do_patch`** — offset shifts or
   context changes. Don't hand-edit hunks. `devtool modify <recipe>`

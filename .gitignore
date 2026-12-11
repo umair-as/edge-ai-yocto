@@ -50,7 +50,17 @@ __pycache__/
 .kas_shell_history
 tio-session-logs/
 scratch/**
-/.agents/
+
+# Shared Codex skill links target .claude/skills/. Keep other agent state local.
+/.agents/*
+!/.agents/skills/
+/.agents/skills/*
+!/.agents/skills/agent-evidence
+!/.agents/skills/correction-loop
+!/.agents/skills/devtool-workflow
+!/.agents/skills/kernel-hardening-assessment
+!/.agents/skills/prebuild-gate
+/.agents/skills/*/
 
 # Claude Code per-user local settings — board IP, credentials, personal
 # paths. Never commit. Everything else under .claude/ is tracked.

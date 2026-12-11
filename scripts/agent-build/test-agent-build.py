@@ -6,11 +6,13 @@
 """Integration checks with a temporary Makefile; no Yocto build is invoked."""
 
 import contextlib
+import fcntl
 import hashlib
 import importlib.util
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -500,7 +502,7 @@ class LauncherTest(unittest.TestCase):
                 # The shell make would signal again ignores SIGINT; its child
                 # gets one per Ctrl-C from the terminal and ends on the second.
                 "stubborn:\n\t@trap '' INT; python3 stubborn.py\n"
-                "dev:\n\t@true\n"
+                'dev:\n\t@if [ "$(HOLD)" = 1 ]; then sleep 30; fi\n'
             )
             (root / "stubborn.py").write_text(
                 "import signal, sys, time\n"
@@ -519,6 +521,18 @@ class LauncherTest(unittest.TestCase):
                 env.pop(key, None)
             # Long enough that a finished session is still there to prune.
             env["AGENT_BUILD_LINGER"] = "120"
+            host_lock = root / "host.lock"
+            env["EDGE_BUILD_HOST_LOCK"] = str(host_lock)
+            # The launcher scans the whole host. Show it this fixture's processes
+            # only, so a real build elsewhere does not fail the test.
+            shims = root / "shims"
+            shims.mkdir()
+            (shims / "pgrep").write_text(
+                f'#!/bin/sh\n{shutil.which("pgrep")} "$@" | grep -F -- "$FIXTURE_ROOT/"\n'
+            )
+            (shims / "pgrep").chmod(0o755)
+            env["FIXTURE_ROOT"] = str(root)
+            env["PATH"] = f"{shims}:{env['PATH']}"
             sessions = []
 
             def tmux(*args):
@@ -606,6 +620,27 @@ class LauncherTest(unittest.TestCase):
                 fake.terminate()
                 fake.wait()
                 fake = None
+                # The runner must refuse even before a BitBake process exists.
+                with host_lock.open("a") as admission:
+                    fcntl.flock(admission, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    blocked = launch("dev", "BOARD=raspberrypi5", success=False)
+                    self.assertIn(
+                        "one build at a time", (blocked / "startup-error").read_text()
+                    )
+                    self.assertFalse((blocked / "ready").exists())
+                    self.assertFalse((blocked / "started.json").exists())
+                    self.assertEqual(finish(launch("ok", "FEATURE=1"))["exit_code"], 0)
+                run = launch("dev", "HOLD=1")
+                started(run)
+                blocked = launch("dev", "BOARD=raspberrypi5", success=False)
+                self.assertFalse((blocked / "ready").exists())
+                self.assertEqual(
+                    tool("stop", "--reason", "admission test", str(run)).returncode, 0
+                )
+                self.assertTrue(finish(run)["interrupted"])
+                self.assertEqual(
+                    finish(launch("dev", "BOARD=raspberrypi5"))["exit_code"], 0
+                )
                 # This first session lingers, so the tmux server persists with
                 # an earlier client's settings while the next launch changes them.
                 first = run = launch("fail", "FEATURE=0")
@@ -620,6 +655,7 @@ class LauncherTest(unittest.TestCase):
                 self.assertEqual(state(run), "failed")
                 self.assertEqual(wait(run)[0], 1)
                 meta = json.loads((run / "run.json").read_text())
+                first_session = meta["session"]
                 self.assertEqual(meta["board"], "rzv2l")
                 self.assertRegex(meta["pane"], r"^%\d+$")
                 self.assertEqual(meta["build_dir"], str(root / "build/rzv2l"))
@@ -802,14 +838,14 @@ class LauncherTest(unittest.TestCase):
                     tool("list", "--worktree", str(root), "--limit", "0").stdout,
                 )
                 # prune closes finished runs' sessions only.
-                self.assertTrue(has_session(sessions[0]))
+                self.assertTrue(has_session(first_session))
                 dry = json.loads(tool("prune", "--dry-run").stdout)
-                self.assertTrue(has_session(sessions[0]))
+                self.assertTrue(has_session(first_session))
                 pruned = json.loads(tool("prune").stdout)
                 self.assertEqual(dry["closed"], pruned["closed"])
                 closed = {entry["session"] for entry in pruned["closed"]}
-                self.assertIn(sessions[0], closed)
-                self.assertFalse(has_session(sessions[0]))
+                self.assertIn(first_session, closed)
+                self.assertFalse(has_session(first_session))
                 kept = {entry["session"]: entry["reason"] for entry in pruned["kept"]}
                 self.assertIn("running", kept["build-" + bystander.name])
                 self.assertEqual(kept[neighbour], "no run record found")

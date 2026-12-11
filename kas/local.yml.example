@@ -25,7 +25,8 @@ header:
 local_conf_header:
   paths: |
     # Point downloads + sstate at a shared, fast location. Adjust the
-    # paths to match your host.
+    # paths to match your host. The two examples below stay inside this
+    # checkout; give absolute paths to share the caches with worktrees.
     # DL_DIR     = "${TOPDIR}/../../downloads"
     # SSTATE_DIR = "${TOPDIR}/../../sstate-cache"
 
@@ -193,7 +194,7 @@ local_conf_header:
     # declared with ?= in meta-edge-distro/conf/distro/include/edge-features.inc.
     # Set them here, or pass the corresponding make flag. A bare shell
     # export does NOT work: bitbake filters the inherited environment at
-    # startup, and kas forwards only its env: keys. See AGENTS.md §Build commands.
+    # startup, and kas forwards only its env: keys. See docs/dev/build-system.md.
 
     # --- Tier profile -----------------------------------------------------
     # EDGE_PROFILE (dev|prod) is set per make target (`make prod`,
