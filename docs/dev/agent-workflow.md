@@ -83,7 +83,7 @@ Use the existing verification surfaces, rather than generating another harness:
 |---|---|---|---|
 | Host logic | Correct worktree, changed inputs and exact command | `make check` or the targeted selftest; preserve output and exit status | Host success is not runtime proof; obey explicit no-test/no-command constraints |
 | Metadata / image | Board, recorded run (`build/agent-runs/<run-id>/run.json`, `result.json`), relevant source and composition | `make preflight` (`prebuild-gate`), progressively targeted tasks, then image only when authorized/needed | One build per host; coordinate build ownership; `agent-build.py` for long builds; no rebuild just to refresh an unchanged claim |
-| Running target | Authorized access, board identity, image/slot, SELinux state and console owner | `scripts/dev/serial-console-tee.py`, `scripts/dev/edge-smoke-test.sh`; the OTA guide for operator-invoked updates | One unit per board; serial is single-user; no implicit login, reboot, flash or signing permission |
+| Running target | Authorized access, board identity, image/slot, SELinux state and console owner | `scripts/dev/serial-console-tee.py`, `scripts/dev/edge-checks/build.sh smoke`; the OTA guide for operator-invoked updates | One unit per board; serial is single-user; no implicit login, reboot, flash or signing permission |
 | Correction | Actual incident and existing rule/check | Bad and good cases, differential run where applicable | Fixtures do not establish recurrence; unavailable real/target evidence stays unverified |
 
 For a target check, record the action and resulting observable state, including

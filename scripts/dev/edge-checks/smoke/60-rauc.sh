@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # RAUC pre-flight: installed, keyring and data directory from system.conf.
-# Booted-slot agreement is edge-verity-check.sh's (ota.slot-state).
+# Booted-slot agreement is the verity suite's (ota.slot-state).
 
 edge_check ota.rauc core "RAUC pre-flight" chk_rauc
 

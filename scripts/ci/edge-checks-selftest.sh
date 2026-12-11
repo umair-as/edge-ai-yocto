@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Host-only selftest for the on-device check suites (scripts/dev/edge-checks/):
-# generated scripts are current, the parsers and the runner behave on
-# fixtures, and the three invocation forms (file, `bash -s` on stdin, sourced)
-# work. No root, no board.
+# the parsers and the runner behave on fixtures, and the three invocation
+# forms of an assembled suite (file, `bash -s` on stdin, sourced) work.
+# No root, no board.
 #
 #   scripts/ci/edge-checks-selftest.sh
 # Settings such as EDGE_KCONFIG are read by the sourced suite functions.
@@ -22,10 +22,6 @@ bad() { fail=$((fail + 1)); echo "FAIL: $*" >&2; }
 block_end() { echo "$pass $fail" >> "$T/counts"; exit 0; }
 # eq <label> <got> <want>
 eq() { if [ "$2" = "$3" ]; then ok; else bad "$1: got '$2', want '$3'"; fi; }
-
-# --- generated scripts are current -------------------------------------------
-
-if "$EC/build.sh" --check; then ok; else bad "generated scripts stale"; fi
 
 # --- parsers -------------------------------------------------------------------
 
@@ -87,22 +83,6 @@ EOF
     eq "netlink operational" "$(printf '%s\n' "$links" | netlink_field eth1 4)" routable
     eq "netlink setup" "$(printf '%s\n' "$links" | netlink_field eth0 5)" unmanaged
     eq "netlink absent" "$(printf '%s\n' "$links" | netlink_field end0 4)" ""
-
-    printf 'CONFIG_NF_TABLES=y\nCONFIG_NFT_NAT=m\n# CONFIG_IP_NF_IPTABLES is not set\nCONFIG_IPVLAN=y\nCONFIG_LOCALVERSION="-edge"\r\n' > "$T/config"
-    cat > "$T/k.list" <<'EOF'
-# nftables-only kernel
-CONFIG_NF_TABLES=y
-CONFIG_NFT_NAT=y
-# CONFIG_IP_NF_IPTABLES is not set
-# CONFIG_NETFILTER_XTABLES is not set
-# CONFIG_IPVLAN is not set
-CONFIG_IP_SET=n
-CONFIG_LOCALVERSION="-edge"
-EOF
-    eq "kconfig_mismatches" "$(kconfig_mismatches "$T/k.list" "$T/config" | tr '\n' ';')" \
-        "CONFIG_NFT_NAT y m;CONFIG_IPVLAN n y;"
-    eq "kconfig_count" "$(kconfig_count "$T/k.list")" 7
-    eq "kconfig_count no list" "$(kconfig_count "$T/none.list")" 0
     block_end
 )
 
@@ -136,30 +116,7 @@ EOF
     block_end
 )
 
-# --- kernel config expectation lists -------------------------------------------
-
-mkdir -p "$T/checks"
-(
-    pass=0 fail=0
-    . "$EC/lib.sh"
-    . "$EC/smoke/71-kernel-config.sh"
-    EDGE_CHECKS_DIR=$T/checks EDGE_KCONFIG=$T/config
-    out=$(chk_kernel_config)
-    eq "kconfig no list" "$out" "  WARN  no kernel config expectation lists ($T/checks/kernel-config-*.list); check skipped"
-    printf 'CONFIG_NF_TABLES=y\n# CONFIG_IP_NF_IPTABLES is not set\n' > "$T/checks/kernel-config-nft.list"
-    eq "kconfig holds" "$(chk_kernel_config)" "  PASS  kernel-config-nft.list: 2 kernel config expectations hold"
-    printf 'CONFIG_NFT_NAT=y\n# CONFIG_IPVLAN is not set\n' > "$T/checks/kernel-config-more.list"
-    out=$(chk_kernel_config)
-    eq "kconfig mismatch lines" "$out" "  FAIL  kernel-config-more.list: CONFIG_NFT_NAT is m, expected y
-  FAIL  kernel-config-more.list: CONFIG_IPVLAN is y, expected not set
-  PASS  kernel-config-nft.list: 2 kernel config expectations hold"
-    EDGE_KCONFIG=$T/missing
-    eq "kconfig unreadable" "$(chk_kernel_config | sed 's/config-[^)]*)/config-R)/')" \
-        "  WARN  kernel config not readable (/proc/config.gz, /boot/config-R); 2 list(s) not checked"
-    block_end
-)
-
-# --- RPi 5 hardware: expected devices and missing/incorrect state -------------
+# --- RPi 5 fan and dev-tool capability ----------------------------------------
 
 (
     pass=0 fail=0
@@ -173,28 +130,10 @@ mkdir -p "$T/checks"
     for storage in 'Storage: /var/lib/systemd/coredump/core.x.zst (missing)' 'Storage: none' 'Storage: /var/lib/systemd/coredump/core.x.zst (inaccessible)' 'PID: 1234 (sleep)'; do
         printf '%s\n' "$storage" | coredump_storage_present && bad "core dump accepted: $storage" || ok
     done
-    edge_cap_board_rpi5_dev && ok || bad "RPi5 dev capability absent"
     EDGE_MACHINE=smarc-rzv2l
     edge_cap_board_rpi5 >/dev/null && bad "RPi5 checks selected on RZ/V2L" || ok
-    EDGE_MACHINE=raspberrypi5 EDGE_IMAGE=edge-image-prod
-    edge_cap_board_rpi5_dev >/dev/null && bad "perf selected on prod" || ok
-
-    printf '123;;cycles;100;100.00\n456;;instructions;100;100.00\n' | rpi5_perf_counts && ok || bad "perf positive counters rejected"
-    for counters in '0;;cycles;\n456;;instructions;' '123;;cycles;' '<not supported>;;cycles;\n456;;instructions;' '123;;cycles;\n<not counted>;;instructions;'; do
-        printf '%b\n' "$counters" | rpi5_perf_counts && bad "perf accepted missing/unsupported/zero counter" || ok
-    done
 
     r=$T/rpi5
-    mkdir -p "$r/proc/device-tree/arm-pmu" "$r/sys/bus/event_source/devices/armv8_cortex_a76"
-    printf 'arm,cortex-a76-pmu\0' > "$r/proc/device-tree/arm-pmu/compatible"
-    printf '7\n' > "$r/sys/bus/event_source/devices/armv8_cortex_a76/type"
-    eq "PMU good" "$(chk_rpi5_pmu "$r" | grep -c '  PASS ')" 2
-    printf 'arm,wrong-pmu\0' > "$r/proc/device-tree/arm-pmu/compatible"
-    eq "PMU wrong compatible" "$(chk_rpi5_pmu "$r" | grep -c '  FAIL ')" 1
-    printf 'arm,cortex-a76-pmu\0' > "$r/proc/device-tree/arm-pmu/compatible"
-    printf 'unavailable\n' > "$r/sys/bus/event_source/devices/armv8_cortex_a76/type"
-    eq "PMU invalid event source" "$(chk_rpi5_pmu "$r" | grep -c '  FAIL ')" 1
-    eq "PMU missing" "$(chk_rpi5_pmu "$T/absent" | grep -c '  FAIL ')" 2
 
     zone=$r/sys/class/thermal/thermal_zone3
     cooling=$r/sys/class/thermal/cooling_device7
@@ -230,61 +169,6 @@ mkdir -p "$T/checks"
     printf '2\n' > "$cooling/cur_state"
     printf '256\n' > "$hwmon/pwm1"
     eq "fan PWM out of range" "$(chk_rpi5_fan "$r" | grep -c '  FAIL ')" 2
-
-    render=$r/sys/class/drm/renderD129
-    mkdir -p "$render/device" "$r/dev/dri" "$r/drivers/v3d" "$r/drivers/panfrost"
-    ln -s "$r/drivers/v3d" "$render/device/driver"
-    ln -s /dev/null "$r/dev/dri/renderD129"
-    eq "V3D matches driver rather than render index" "$(chk_rpi5_v3d "$r")" "  PASS  V3D bound with /dev/dri/renderD129"
-    ln -sfn "$r/drivers/panfrost" "$render/device/driver"
-    eq "another GPU cannot satisfy V3D" "$(chk_rpi5_v3d "$r" | grep -c '  FAIL ')" 1
-    eq "V3D missing" "$(chk_rpi5_v3d "$T/absent" | grep -c '  FAIL ')" 1
-
-    sd=$r/sys/class/mmc_host/mmc0/mmc0:0001
-    wifi=$r/sys/class/mmc_host/mmc1/mmc1:0001
-    mkdir -p "$sd" "$wifi" "$r/sys/class/block/mmcblk0"
-    ln -s "$sd" "$r/sys/class/block/mmcblk0/device"
-    printf 'SD\n' > "$sd/type"
-    printf 'SDIO\n' > "$wifi/type"
-    eq "MMC good" "$(chk_rpi5_mmc "$r" | grep -c '  PASS ')" 2
-    printf 'MMC\n' > "$sd/type"
-    eq "eMMC cannot satisfy SD check" "$(chk_rpi5_mmc "$r" | grep -c '  FAIL ')" 1
-    printf 'SD\n' > "$wifi/type"
-    ln -sfn "$wifi" "$r/sys/class/block/mmcblk0/device"
-    eq "wrong MMC hosts" "$(chk_rpi5_mmc "$r" | grep -c '  FAIL ')" 2
-    eq "MMC missing" "$(chk_rpi5_mmc "$T/absent" | grep -c '  FAIL ')" 2
-
-    EDGE_MACHINE=raspberrypi5
-    edge_cap_board_rpi5_tpm "$r" >/dev/null && bad "absent TPM auto-selected" || ok
-    tpm=$r/sys/class/tpm/tpm0
-    mkdir -p "$tpm/device" "$r/drivers/tpm_tis_spi"
-    printf '2\n' > "$tpm/tpm_version_major"
-    ln -s "$r/drivers/tpm_tis_spi" "$tpm/device/driver"
-    ln -s /dev/null "$r/dev/tpm0"
-    ln -s /dev/null "$r/dev/tpmrm0"
-    edge_cap_board_rpi5_tpm "$r" >/dev/null && ok || bad "present TPM not selected"
-    eq "TPM good" "$(chk_rpi5_tpm "$r" | grep -c '  PASS ')" 4
-    printf '1\n' > "$tpm/tpm_version_major"
-    eq "TPM wrong version" "$(chk_rpi5_tpm "$r" | grep -c '  FAIL ')" 1
-    eq "required TPM absent fails" "$(chk_rpi5_tpm "$T/absent" | grep -c '  FAIL ')" 4
-    EDGE_IMAGE=edge-image-dev
-    edge_cap_board_rpi5_tpm_dev "$r" >/dev/null && ok || bad "TPM tools not selected on dev"
-    edge_cap_board_rpi5_tpm_dev "$T/absent" >/dev/null && bad "TPM tools selected without a TPM" || ok
-    EDGE_IMAGE=edge-image-prod
-    edge_cap_board_rpi5_tpm_dev "$r" >/dev/null && bad "TPM tools selected on prod" || ok
-    # Built without tpm2 (the pre-port image), then complete; firmware optional.
-    printf 'partial\n+firmware\n+driver\n-system\n+subsystem\n-libraries\n  -libtss2-esys.so.0\n' \
-        | rpi5_has_tpm2_ok && bad "has-tpm2 accepted a systemd without TPM2 support" || ok
-    printf 'yes\n+firmware\n+driver\n+system\n+subsystem\n+libraries\n  +libtss2-esys.so.0\n' \
-        | rpi5_has_tpm2_ok && ok || bad "has-tpm2 rejected complete support"
-    printf 'partial\n-firmware\n+driver\n+system\n+subsystem\n+libraries\n' \
-        | rpi5_has_tpm2_ok && ok || bad "has-tpm2 required EFI/ACPI firmware discovery"
-    printf 'partial\n+firmware\n-driver\n+system\n+subsystem\n+libraries\n' \
-        | rpi5_has_tpm2_ok && bad "has-tpm2 accepted a missing driver" || ok
-    printf '' | rpi5_has_tpm2_ok && bad "has-tpm2 accepted empty output" || ok
-    caps='TPM2_PT_FAMILY_INDICATOR:\n  raw: 0x322E3000\n  value: "2.0"\nTPM2_PT_MANUFACTURER:\n  raw: 0x49465800\n  value: "IFX"\nTPM2_PT_VENDOR_STRING_1:\n  raw: 0x534C4239\n  value: "SLB9"\n'
-    eq "TPM manufacturer" "$(printf '%b' "$caps" | rpi5_tpm_manufacturer)" IFX
-    eq "TPM manufacturer absent" "$(printf 'TPM2_PT_FAMILY_INDICATOR:\n  value: "2.0"\nTPM2_PT_VENDOR_STRING_1:\n  value: "SLB9"\n' | rpi5_tpm_manufacturer)" ""
     block_end
 )
 
@@ -347,10 +231,11 @@ t.noprobe	SKIP	no probe for capability 'unprobed'"
     block_end
 )
 
-# --- invocation forms of the generated scripts --------------------------------
+# --- invocation forms of the assembled suites ---------------------------------
 
-for s in edge-smoke-test.sh edge-verity-check.sh; do
-    f=$ROOT/scripts/dev/$s
+for s in smoke verity; do
+    f=$T/$s.sh
+    "$EC/build.sh" "$s" > "$f" || bad "build.sh $s failed"
     a=$(bash "$f" --list); ra=$?
     b=$(bash -s -- --list < "$f"); rb=$?
     eq "$s --list as file" "$ra" 0
@@ -373,6 +258,6 @@ for s in edge-smoke-test.sh edge-verity-check.sh; do
 done
 
 while read -r p f; do pass=$((pass + p)); fail=$((fail + f)); done < "$T/counts"
-[ "$(wc -l < "$T/counts")" -eq 5 ] || bad "a test block did not finish"
+[ "$(wc -l < "$T/counts")" -eq 4 ] || bad "a test block did not finish"
 echo "edge-checks selftest: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

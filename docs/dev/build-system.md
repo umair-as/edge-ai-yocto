@@ -95,11 +95,10 @@ encryption off.
   `reg`, `compatible`) and fails when a node becomes enabled that `ACCEPT=`
   does not list. It is a review aid for kernel and layer bumps, not a full
   device-tree equivalence check.
-- `make kernel-hash BOARD=… OUT=…` writes the board kernel's task hashes without
-  building; two runs diff to empty when a change leaves that kernel alone. When
-  a hash differs, `bitbake-diffsigs <old sigdata> <new sigdata>` on the two
-  exact `<stamp>.<task>.sigdata.<hash>` files names the change; `-t` compares
-  the two newest files instead, which can belong to unrelated runs. The
+- To tell whether a change leaves the kernel alone, `bitbake -S none virtual/kernel`
+  writes one `<stamp>.<task>.sigdata.<hash>` file per task; two runs compare by
+  task name, and `bitbake-diffsigs` on two exact files names the change (`-t`
+  compares the two newest files, which can belong to unrelated runs). The
   signature run is not free of side effects: OE removes the deploy outputs of
   tasks whose signature changed at runqueue start, although no task runs.
   Every kernel recipe checksums each directory on its `FILESEXTRAPATHS`, so a

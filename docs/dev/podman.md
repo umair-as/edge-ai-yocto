@@ -4,7 +4,7 @@
 > RZ/V2L EVK booted to RAUC slot A, SELinux Permissive, kernel
 > 6.12.43-cip7-yocto-standard. Stack captured: podman 5.8.3-dev,
 > crun 1.26, netavark 1.17.2, aardvark-dns 1.17.0, pasta available.
-> `scripts/dev/edge-smoke-test.sh` returned 44 PASS / 0 FAIL.
+> The smoke suite (`scripts/dev/edge-checks/build.sh smoke`) returned 44 PASS / 0 FAIL.
 
 Container userspace on edge-ai-yocto runs **rootless by default**, with
 the rootful path reserved for boot-time managed services. This document
