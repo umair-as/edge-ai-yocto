@@ -14,9 +14,9 @@ Read the patch headers, sstate and meta-arm U-Boot sections in
   branch and each affected branch. Return to the main development branch
   for ordinary multi-branch export. Use `finish
   --no-overrides` only when intentionally exporting the checked-out scope.
-- Wrynose dropped the old `oe-local-files` workflow. Its export routine skips
-  the local-file pass on override branches. That pass can copy modified
-  tracked files directly into recipe space if a dirty finish is forced.
+- Devtool's local-file export skips override branches. On other branches it
+  can copy modified tracked files directly into recipe space if a dirty
+  finish is forced.
   Edit layer-owned Kconfig fragments directly and review any generated
   config fragment or other non-patch file in the export.
 - Compare devtool's recorded initial revision and patch ancestry with the
