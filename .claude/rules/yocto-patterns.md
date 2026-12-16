@@ -322,20 +322,20 @@ command-by-command flow.
 
 `meta-arm/recipes-bsp/u-boot/u-boot_%.bbappend` sets
 `BBCLASSEXTEND = "devupstream:target"` on **every** u-boot recipe in the
-build, and overrides `SRC_URI:class-devupstream` to point at denx
-mainline master HEAD. That creates a sibling recipe
-`virtual:devupstream:target:u-boot_<ver>.bb` pinned to mainline HEAD,
+build, and overrides `SRC_URI:class-devupstream` to point at a fixed denx
+mainline commit. That creates a sibling recipe
+`virtual:devupstream:target:u-boot_<ver>.bb` on that commit,
 which inherits the BASE recipe's `SRC_URI:append` patch list — so any
 board-specific patches in our bbappend get applied against a totally
 different upstream than the .bb selects, and almost always fail.
 
-If our recipe is not interested in tracking mainline HEAD (which is
+If our recipe is not interested in tracking mainline (which is
 true here — we deliberately use the Renesas CIP fork because mainline
 doesn't carry `smarc-rzv2l_defconfig`), drop the variant in **our
 bbappend**, not the .bb:
 
 ```bitbake
-# In meta-edge-bsp/recipes-bsp/u-boot/u-boot_<ver>.bbappend:
+# In meta-edge-bsp/dynamic-layers/meta-rz-bsp/recipes-bsp/u-boot/u-boot_<ver>.bbappend:
 BBCLASSEXTEND:remove = "devupstream:target"
 ```
 
