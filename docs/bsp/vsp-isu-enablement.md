@@ -19,8 +19,9 @@ out-of-tree `vspm-isu` platform driver (`compatible = "renesas,isum"`). The
 RZ/V2L SoC device tree does **not** declare an ISU node, even though the
 near-identical RZ/G2L SoC device tree does, and the silicon is the same.
 With no node, `vspm-isu` binds nothing, so `vspmfilter`'s VSP core has no
-channel to allocate. The fix is to declare the node; this repo carries it
-as a board DTS patch (`0008-arm64-dts-rzv2l-smarc-add-isu-node.patch`).
+channel to allocate. The fix is to declare the node. This repo carried it as
+a board DTS patch until the `rz-6.12-cip14` revision now pinned, whose
+`r9a07g054.dtsi` declares the same node.
 
 A red herring worth dispelling: the mainline `vsp1` driver owns the display
 VSP (`vsp@10870000`) and is **not** in conflict here — the ISU is a separate

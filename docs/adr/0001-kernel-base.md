@@ -47,7 +47,7 @@ Concrete configuration:
 - **Provider**: `linux-renesas` (machine-selected via `meta-renesas/meta-rz-bsp`)
 - **Version pin**: `PREFERRED_VERSION_linux-renesas = "6.12%"` in `kas/kernel.yml`
 - **Source branch**: `rz-6.12-cip14` from `github.com/renesas-rz/rz_linux-cip.git`
-- **Shipped version**: `6.12.59-cip14` (`linux-renesas_6.12.bbappend:13-15`, the
+- **Shipped version**: `6.12.59-cip14` (`linux-renesas_6.12.bbappend:11-13`, the
   authoritative pin; this document records it, it does not set it)
 - **Bbappend**: `meta-edge-bsp/recipes-kernel/linux/linux-renesas_6.12.bbappend`
 
