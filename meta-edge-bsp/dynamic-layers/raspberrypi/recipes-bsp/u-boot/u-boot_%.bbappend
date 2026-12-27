@@ -13,7 +13,7 @@ SRC_URI:append:raspberrypi5 = " file://0001-rpi-forward-system-revision-to-kerne
 #   surface_reduce — USB host, serial download, DFU off. Boot is SD only.
 #   net_off        — network commands off; EDGE_DEV_NETBOOT=1 builds skip it.
 #   fit_enforce    — legacy image format off, fresh-media signed-FIT bootcmd.
-#   watchdog       — PM watchdog driver + `wdt`; bootcmd arms it until bootm.
+#   watchdog       — PM watchdog driver + `wdt`; bootcmd arms it, the kernel takes over.
 EDGE_UBOOT_FEATURES ?= "surface_reduce net_off fit_enforce watchdog"
 
 SRC_URI:append:raspberrypi5 = "${@' file://edge-rpi5-hardening.cfg' \
