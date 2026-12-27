@@ -89,8 +89,8 @@ part of normal review. Confirm in advance before bypassing a hook.
 
 ## Git hooks
 
-Run `make hooks` once per clone. The commit hook checks staged paths and
-private-key material. The commit-message hooks check Conventional Commits,
+Run `make hooks` once per clone. The commit hook checks staged paths for
+private-key material, vendor archives and prebuilt objects. The commit-message hooks check Conventional Commits,
 subject length, local paths and AI co-author trailers. `make check` also
 checks relevant committed messages. See `.pre-commit-config.yaml` and
 `scripts/hooks/` for the checks and their coverage.
