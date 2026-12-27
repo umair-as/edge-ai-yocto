@@ -152,23 +152,25 @@ help: ## this list
 base: | $(KAS_DIRS) ## edge-image-base (dev tier)
 	$(require_ssh_key)
 	$(require_module_key)
+	$(require_ta_key)
 	$(layout_guard)
 	$(check_rauc_keys)
 	$(call kas_run,EDGE_PROFILE=dev,bitbake edge-image-base)
 
 dev: | $(KAS_DIRS) ## edge-image-dev (dev tier; debug, profiling and stress tools)
-	$(require_module_key)
 	$(require_ssh_key)
+	$(require_module_key)
+	$(require_ta_key)
 	$(layout_guard)
 	$(check_rauc_keys)
 	$(call kas_run,EDGE_PROFILE=dev,bitbake edge-image-dev)
 
 prod: | $(KAS_DIRS) ## edge-image-prod (prod tier; hardened, no package management)
-	$(require_module_key)
-	$(layout_guard)
 	$(require_ssh_key)
-	$(check_rauc_keys)
+	$(require_module_key)
 	$(require_ta_key)
+	$(layout_guard)
+	$(check_rauc_keys)
 	$(call kas_run,EDGE_PROFILE=prod,bitbake edge-image-prod)
 
 bundle: | $(KAS_DIRS) ## edge-bundle (.raucb) for OTA; builds the image too
@@ -178,17 +180,18 @@ bundle: | $(KAS_DIRS) ## edge-bundle (.raucb) for OTA; builds the image too
 	$(require_rauc_signer)
 	$(require_ssh_key)
 	$(require_module_key)
+	$(require_ta_key)
 	$(layout_guard)
 	$(check_rauc_keys)
 	$(call kas_run,EDGE_PROFILE=$(IMAGE) BUNDLE_IMAGE_NAME=edge-image-$(IMAGE)$(if $(filter 1,$(SBOM_CVE)), EDGE_BUNDLE_SBOM_CVE=1),bitbake edge-bundle)
 	@find $(KAS_BUILD_DIR)/tmp/deploy/images -name '*.raucb' -printf '    %p\n'
 
 bootchain-bundle: | $(KAS_DIRS) ## RZ/V2L bootloader-only bundle for the eMMC boot-emmc slot (LAYOUT=emmc)
-	$(require_ta_key)
 	$(require_rzv2l)
 	@test "$(LAYOUT_EFF)" = emmc || { echo "bootchain-bundle: needs LAYOUT=emmc (tree is $(LAYOUT_EFF))"; exit 1; }
 	$(require_rauc_signer)
 	$(require_module_key)
+	$(require_ta_key)
 	$(layout_guard)
 	$(check_rauc_keys)
 	$(call kas_run,EDGE_PROFILE=$(EDGE_PROFILE),bitbake rzv2l-bootchain-bundle)
@@ -207,7 +210,6 @@ parse: | $(KAS_DIRS) ## bitbake -p (parse-only check; EDGE_PROFILE=, LAYOUT= app
 preflight: export PREFLIGHT_KAS = $(KAS)
 preflight: ## optional: plan cheap BitBake checks for the changed paths (PREFLIGHT_ARGS=--bitbake runs them)
 	python3 scripts/ci/preflight.py --board $(BOARD) --profile $(EDGE_PROFILE) $(PREFLIGHT_ARGS)
-	$(require_ta_key)
 
 check: ## pre-PR gate: repo invariants, shellcheck, host selftests (no kas; scripts/ci/check.sh)
 	scripts/ci/check.sh
@@ -215,7 +217,6 @@ check: ## pre-PR gate: repo invariants, shellcheck, host selftests (no kas; scri
 KHC_PROFILE ?= prod
 KHC_OUT     ?= $(CURDIR)/build/khc/$(BOARD)-$(KHC_PROFILE).config
 KHC_DIR      = meta-edge-bsp/recipes-kernel/linux/files/khc
-	$(require_ta_key)
 # Checked at parse time so a board without a baseline fails before the export.
 ifneq ($(filter kernel-hardening-check,$(MAKECMDGOALS)),)
   ifeq ($(wildcard $(KHC_DIR)/$(BOARD)-$(KHC_PROFILE).baseline.json),)
@@ -231,9 +232,8 @@ kernel-hardening-check: kernel-config-export ## KSPP gate on the exported .confi
 	$(KHC_DIR)/khc-gate.py --config $(KHC_OUT) --baseline $(KHC_DIR)/$(BOARD)-$(KHC_PROFILE).baseline.json \
 	    --report $(CURDIR)/build/khc/$(BOARD)-$(KHC_PROFILE)-report.md
 
-cve: ## host CVE monitor, no kas: make cve ARGS='<subcommand> …' (scripts/cve-monitor.py)
-	@test -n "$(ARGS)" || { python3 scripts/cve-monitor.py --help; exit 2; }
-	python3 scripts/cve-monitor.py $(ARGS)
+cve: ## inspect sbom-cve-check reports or monitor releases, make cve ARGS='report --board ventuno-q --image dev'
+	@python3 scripts/sbom-cve $(if $(strip $(ARGS)),$(ARGS),--help)
 
 dtb-diff: ## node diff of two DTBs or UKIs, no kas: make dtb-diff OLD=… NEW=… [ACCEPT=file]; fails on new enabled nodes
 	@test -n "$(OLD)" -a -n "$(NEW)" || { python3 scripts/dev/dtb-diff.py --help; exit 2; }

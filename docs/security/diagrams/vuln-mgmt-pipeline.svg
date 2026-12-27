@@ -5,7 +5,7 @@
 </defs>
 <rect width="1280" height="640" fill="#FFFFFF"/>
 <text x="48" y="60" font-size="26" font-weight="700" fill="#0F172A">Vulnerability-management pipeline</text>
-<text x="48" y="86" font-size="14" fill="#64748B">In-tree scan + read-only analysis scripts; Grype for breadth</text>
+<text x="48" y="86" font-size="14" fill="#64748B">In-tree scan and read-only analysis commands with optional Grype comparison</text>
 <rect x="1085" y="44" width="147" height="30" rx="15" fill="#EEF0FE"/>
 <circle cx="1103" cy="59" r="4" fill="#4F46E5"/>
 <text x="1117" y="63" font-size="12.5" fill="#4F46E5" font-weight="600">primary triage path</text>
@@ -31,16 +31,16 @@
 <text x="640.0" y="432.0" font-size="14.5" font-weight="600" fill="#0F172A" text-anchor="middle">grype dir:</text>
 <text x="640.0" y="452.0" font-size="11.5" fill="#64748B" text-anchor="middle" font-family="Inter, 'IBM Plex Sans', 'Segoe UI', system-ui, 'Liberation Sans', 'DejaVu Sans', sans-serif">breadth scan</text>
 <rect x="909.0" y="176.0" width="290.0" height="66" rx="10" fill="#FFFFFF" stroke="#D3DAE6" stroke-width="1.4"/>
-<text x="1054.0" y="204.0" font-size="14.5" font-weight="600" fill="#0F172A" text-anchor="middle">cve-report.py</text>
+<text x="1054.0" y="204.0" font-size="14.5" font-weight="600" fill="#0F172A" text-anchor="middle">report</text>
 <text x="1054.0" y="224.0" font-size="11.5" fill="#64748B" text-anchor="middle" font-family="Inter, 'IBM Plex Sans', 'Segoe UI', system-ui, 'Liberation Sans', 'DejaVu Sans', sans-serif">severity / status</text>
 <rect x="909.0" y="276.0" width="290.0" height="66" rx="10" fill="#FFFFFF" stroke="#D3DAE6" stroke-width="1.4"/>
-<text x="1054.0" y="304.0" font-size="14.5" font-weight="600" fill="#0F172A" text-anchor="middle">sbom-report.py</text>
+<text x="1054.0" y="304.0" font-size="14.5" font-weight="600" fill="#0F172A" text-anchor="middle">sbom</text>
 <text x="1054.0" y="324.0" font-size="11.5" fill="#64748B" text-anchor="middle" font-family="Inter, 'IBM Plex Sans', 'Segoe UI', system-ui, 'Liberation Sans', 'DejaVu Sans', sans-serif">license / inventory</text>
 <rect x="909.0" y="376.0" width="290.0" height="66" rx="10" fill="#FFFFFF" stroke="#D3DAE6" stroke-width="1.4"/>
-<text x="1054.0" y="404.0" font-size="14.5" font-weight="600" fill="#0F172A" text-anchor="middle">cve-reconcile.py</text>
+<text x="1054.0" y="404.0" font-size="14.5" font-weight="600" fill="#0F172A" text-anchor="middle">reconcile</text>
 <text x="1054.0" y="424.0" font-size="11.5" fill="#64748B" text-anchor="middle" font-family="Inter, 'IBM Plex Sans', 'Segoe UI', system-ui, 'Liberation Sans', 'DejaVu Sans', sans-serif">breadth delta</text>
 <rect x="909.0" y="476.0" width="290.0" height="66" rx="10" fill="#EEF0FE" stroke="#4F46E5" stroke-width="1.8"/>
-<text x="1054.0" y="504.0" font-size="14.5" font-weight="600" fill="#4F46E5" text-anchor="middle">cve-triage-funnel.py</text>
+<text x="1054.0" y="504.0" font-size="14.5" font-weight="600" fill="#4F46E5" text-anchor="middle">report --group</text>
 <text x="1054.0" y="524.0" font-size="11.5" fill="#64748B" text-anchor="middle" font-family="Inter, 'IBM Plex Sans', 'Segoe UI', system-ui, 'Liberation Sans', 'DejaVu Sans', sans-serif">ranked worklist</text>
 <line x1="371.0" y1="259.0" x2="495.0" y2="309.0" stroke="#4F46E5" stroke-width="2.2" marker-end="url(#arwA)"/>
 <line x1="371.0" y1="359.0" x2="495.0" y2="309.0" stroke="#4F46E5" stroke-width="2.2" marker-end="url(#arwA)"/>

@@ -23,7 +23,7 @@ Documents here:
 - [`optee-userspace.md`](optee-userspace.md) — what the normal-world OP-TEE
   stack ships, the four selection toggles, and why the demo TAs are opt-in.
 - [`cve-triage.md`](cve-triage.md) — reading the CVE report, the
-  `CVE_STATUS` triage workflow (`scripts/cve-report.py`), and the
+  `CVE_STATUS` triage workflow (`python3 scripts/sbom-cve report`), and the
   disposition policy (vocabulary, target verification, invalidation
   triggers).
 - [`VULN-HANDLING.md`](VULN-HANDLING.md) — how a finding is assessed (the
@@ -44,7 +44,7 @@ Documents here:
   **153 kernel CVEs** (net −148), its 4-tier capability gate, and the before/after
   comparison.
 - [`sbom-analysis.md`](sbom-analysis.md) — reading the SPDX SBOM: package /
-  license inventory and supply-chain gaps (`scripts/sbom-report.py`).
+  license inventory and supply-chain gaps (`python3 scripts/sbom-cve sbom`).
 - [`vuln-mgmt-architecture.md`](vuln-mgmt-architecture.md) — the
   vulnerability-management decisions, measured baseline, and open questions.
 - [`vuln-tooling-survey.md`](vuln-tooling-survey.md) — the FOSS

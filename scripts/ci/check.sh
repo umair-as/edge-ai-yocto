@@ -63,6 +63,7 @@ step "eMMC provisioning guard selftest" bash scripts/ci/emmc-provision-guard-sel
 step "device-cert staging guard selftest" bash scripts/ci/stage-device-certs-selftest.sh
 step "commit message check selftest" sh scripts/ci/commit-message-selftest.sh
 step "preflight mapping selftest" python3 scripts/ci/preflight-selftest.py
+step "SBOM and CVE analysis" python3 -m unittest discover -s scripts/sbom-cve/tests
 step "build target sets selftest" python3 scripts/ci/build-targets-selftest.py
 # Located by name: shipped scripts carry no agent-tooling paths (repo-lint).
 run_reminder_hook_test() {

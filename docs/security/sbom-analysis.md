@@ -1,22 +1,25 @@
 # SBOM analysis
 
 The `sbom-cve-check` class (wrynose) emits an SBOM per image into
-`build/<BOARD>/tmp/deploy/images/<machine>/` (the newest across boards is
-used; pass a file with `-i`):
+`build/<BOARD>/tmp/deploy/images/<machine>/` (select a board and image tier or pass a file with `-i`):
 
 | File | Format | Contents |
 |---|---|---|
 | `*.sbom-cve-check.spdx.json` | SPDX **3.0.1** JSON-LD `@graph` | typed package / license / vulnerability nodes joined by `spdxId` |
 
-`scripts/sbom-report.py` reads it. It is read-only over the deploy tree —
+`python3 scripts/sbom-cve sbom` reads it. It is read-only over the deploy tree —
 it produces no build state and runs against any completed image without a
 rebuild. This is inventory and license analysis, not vulnerability triage;
 CVEs are handled separately in [`cve-triage.md`](cve-triage.md).
 
 ```sh
-scripts/sbom-report.py           # newest SBOM — inventory summary
-scripts/sbom-report.py -i <path> # a specific SBOM
+python3 scripts/sbom-cve sbom --board rzv2l --image prod
+python3 scripts/sbom-cve sbom -i <path> # a specific SBOM
 ```
+
+When a recipe has multiple license expressions, the package summary
+and CSV use the first sorted expression for its category. Review the
+full expression list for distribution decisions.
 
 ## Format note (scarthgap → wrynose)
 
@@ -32,7 +35,7 @@ field.
 ## Inventory summary
 
 ```sh
-scripts/sbom-report.py [-i FILE] [--top N] [--all] [--csv OUT]
+python3 scripts/sbom-cve sbom [-i FILE] [--top N] [--all] [--csv OUT]
 ```
 
 The summary reports the inventory split by SPDX `software_primaryPurpose` —
