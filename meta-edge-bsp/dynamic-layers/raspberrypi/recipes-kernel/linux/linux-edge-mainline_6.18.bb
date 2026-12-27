@@ -55,7 +55,9 @@ require ${EDGE_BSP_LAYERDIR}/recipes-kernel/linux/edge-kernel-policy.inc
 # Board content; each patch header and fragment states its source and reason.
 # Patches: firmware RTC, AVS thermal zone, ramoops, RNG200, Arm PMU, RP1 PWM +
 # pwm-fan cooling, RP1 SPI0 + SLB9672 TPM, mmc aliases (SD card stays mmc0
-# ahead of the Wi-Fi SDIO host), BCM2712 power domain for the V3D GPU.
+# ahead of the Wi-Fi SDIO host), BCM2712 power domain for the V3D GPU, watchdog
+# timeouts above the 16 s hardware maximum (written modulo 16 s without the
+# clamp), failed PCIe reads returned as all ones instead of a fatal SError.
 SRC_URI:append = " \
     file://patches/0001-rtc-rtc-rpi-add-simple-RTC-driver-for-Raspberry-Pi.patch \
     file://patches/0002-arm64-dts-broadcom-bcm2712-add-rpi-rtc-node.patch \
@@ -73,6 +75,8 @@ SRC_URI:append = " \
     file://patches/0016-pmdomain-bcm-bcm2835-power-Prepare-to-support-BCM271.patch \
     file://patches/0017-mfd-bcm2835-pm-Introduce-SoC-specific-type-identifie.patch \
     file://patches/0018-mfd-bcm2835-pm-Add-BCM2712-PM-device-support.patch \
+    file://patches/0019-watchdog-bcm2835-Clamp-timeouts-to-the-h-w-max.patch \
+    file://patches/0020-PCI-brcmstb-set-BCM7712-2712-specific-AXI-bridge-han.patch \
     file://cfg/boot-devices-rpi5.cfg \
     file://cfg/pcie-rpi5.cfg \
     file://cfg/rng-rpi5.cfg \
@@ -82,6 +86,7 @@ SRC_URI:append = " \
     file://cfg/wireless-rpi5.cfg \
     file://cfg/fan-rpi5.cfg \
     file://cfg/tpm-rpi5.cfg \
+    file://cfg/watchdog-rpi5.cfg \
     file://cfg/xtables-legacy-off.cfg \
     file://cfg/9p-off.cfg \
 "
@@ -114,6 +119,8 @@ EDGE_KERNEL_POLICY_EXTRA_CONFIG = " \
     CONFIG_SENSORS_PWM_FAN=m \
     CONFIG_TCG_TIS_SPI=m \
     CONFIG_SPI_DW_MMIO=m \
+    CONFIG_BCM2835_WDT=y \
+    CONFIG_WATCHDOG_OPEN_TIMEOUT=300 \
 "
 
 # FIT trust anchor. U-Boot on this board takes its control FDT from the

@@ -56,7 +56,7 @@ controls which hardening layers are active:
 | `surface_reduce` | Disable unused commands (usb, storage, loadb/loads) | Yes |
 | `net_off` | Drop U-Boot network commands when netboot is off | Yes (skipped when `EDGE_DEV_NETBOOT=1`) |
 | `fit_enforce` | Reassert legacy image format off | Yes |
-| `watchdog` | RPi5 only: PM watchdog armed from `bootcmd` until `bootm` | Yes |
+| `watchdog` | RPi5 only: PM watchdog armed from `bootcmd` and handed to the kernel running | Yes |
 
 Tokens are additive. Default for every image is the full set for the board:
 
@@ -241,20 +241,23 @@ relax this.
 | `CONFIG_WATCHDOG_AUTOSTART` not set | Nothing arms it at U-Boot start, so the prompt reached through the keyed autoboot stop is never reset. |
 | `CONFIG_WATCHDOG_TIMEOUT_MSECS=15000` | Under the BCM2835 hardware maximum of about 16 s. |
 
-The managed environment (`rauc-uboot-env`) arms and disarms it:
+The managed environment (`rauc-uboot-env`) arms it:
 
 - `bootcmd` runs `edge_wdt_start` (`wdt start 15000`) before slot selection.
-- `boot_fit` runs `edge_wdt_stop` immediately before `bootm`.
+- `boot_fit` runs `edge_wdt_start` again immediately before `bootm`, for the full
+  timeout.
 
 A hang in slot selection, FIT load or `saveenv` therefore resets the board, and
-the next boot goes through the normal RAUC boot-count path. `bootm` itself —
-FIT signature verification, decompression, kernel entry — runs disarmed, and
-so does the kernel until systemd arms `/dev/watchdog0` (`edge-watchdog`,
-`RuntimeWatchdogSec=30`). The firmware-to-U-Boot hand-off is not covered.
+the next boot goes through the normal RAUC boot-count path. The kernel inherits
+the watchdog running and feeds it until systemd opens `/dev/watchdog0`
+(`edge-watchdog`, `RuntimeWatchdogSec=30`), for at most
+`CONFIG_WATCHDOG_OPEN_TIMEOUT` = 300 s, so a boot that hangs before PID 1 also
+resets. The firmware-to-U-Boot hand-off is not covered.
 `wdt` is guarded with `if wdt dev …`, so the same environment on a U-Boot
 built without the token boots normally and prints "watchdog unavailable".
 
-Hardware-validated 2026-10-12 on RPi5: `[EDGE] watchdog armed` at boot, and a
+The hand-over to the kernel is not yet tested on a board. The U-Boot part was
+hardware-validated 2026-10-12 on RPi5: `[EDGE] watchdog armed` at boot, and a
 U-Boot hang induced after arming (`go` to a branch-to-self instruction) reset
 the board after about 15 s, followed by a normal boot into the same slot.
 
