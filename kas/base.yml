@@ -38,8 +38,8 @@ repos:
   # --- Yocto upstream layers (SHA-pinned to the wrynose 6.0 baseline) ---
   openembedded-core:
     url: https://git.openembedded.org/openembedded-core
-    # wrynose, 2026-11-20 (stable-branch CVE backports and recipe updates)
-    commit: 16a03ed6c2db2fa1d7edac4f288a74958a00eb9f
+    # wrynose, 2026-12-16 (stable-branch CVE backports and recipe updates)
+    commit: 005751ae88bc419529d88956863050e51c0d4336
     layers:
       meta:
 
@@ -67,9 +67,9 @@ repos:
 
   meta-openembedded:
     url: https://git.openembedded.org/meta-openembedded
-    # wrynose, 2026-11-09 (moves in lockstep with the poky cluster;
+    # wrynose, 2026-12-01 (moves in lockstep with the poky cluster;
     # shares oe-core's class/python API, carries userland CVE backports)
-    commit: c0fcd7cca3760ef24e087ac4a31b8f357cb204da
+    commit: e720cf76b3437f106682805e21e9dfcd0558d6ea
     # All meta-oe sublayers any edge image might need are activated here.
     # meta-networking + meta-filesystems are parse-only for edge-image-base
     # (no packagegroup pulls from them); edge-image-dev consumes them via
@@ -118,7 +118,7 @@ repos:
   meta-virtualization:
     url: https://git.yoctoproject.org/meta-virtualization
     branch: wrynose
-    commit: f27e2594ab43f4e596eb8e287e7e446ef4064810
+    commit: 1ee467f53b170aa6a86283942c31885af15c3bb6
     layers:
       .:
 

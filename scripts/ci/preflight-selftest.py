@@ -70,8 +70,8 @@ class Recipes(unittest.TestCase):
         self.assertEqual(names(p), ["recipe-patch"])
 
     def test_bbappend_pn_strips_version_and_wildcard(self):
-        p = plan(["meta-edge-distro/recipes-devtools/python/x.patch"])
-        self.assertIn("python3", p.recipes)
+        p = plan(["meta-edge-distro/recipes-support/curl/x.patch"])
+        self.assertIn("curl", p.recipes)
 
     def test_deleted_bbappend_still_patches_its_recipe(self):
         p = plan(["meta-edge-distro/recipes-gone/zstd/zstd_1.5.7.bbappend"])
