@@ -153,9 +153,10 @@ On the target (device `/data` is not user-writable — stage in the operator's
 home, which is `/data`-backed):
 
 ```bash
-scp edge-image-dev-bundle.raucb devel@<board>:/home/devel/
+scp -i ~/.ssh/edge_devel edge-image-dev-bundle.raucb devel@<board>:/home/devel/
 sudo rauc install /home/devel/edge-image-dev-bundle.raucb
 sudo reboot                       # flips to the new slot
+# On prod: rauc install without sudo, then: sudo systemctl reboot
 ```
 
 Notes:

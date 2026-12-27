@@ -1,0 +1,7 @@
+# EDGE AI OS prod-tier sudo rule.
+#
+# Shipped ONLY in edge-image-prod (via the edge-sudoers-power sub-package).
+# An update over SSH ends in a reboot, so these two exact command lines need no
+# password. Everything else goes through the 10-edge-wheel prompt.
+
+%wheel ALL=(root) NOPASSWD: /usr/bin/systemctl reboot, /usr/bin/systemctl poweroff

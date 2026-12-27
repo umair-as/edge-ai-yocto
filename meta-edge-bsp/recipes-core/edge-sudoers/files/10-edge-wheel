@@ -10,10 +10,12 @@
 
 %wheel ALL=(ALL:ALL) ALL
 
-# Convention: no other recipe in edge-* ships /etc/sudoers.d/. The one
-# sanctioned exception is the bench override 15-edge-wheel-nopasswd,
-# shipped by the edge-sudoers-nopasswd sub-package of THIS recipe and
-# pulled into edge-image-dev only. sudo evaluates drop-ins in lexical
+# edge-image-prod adds edge-sudoers-power: reboot and power-off without the
+# password.
+#
+# Convention: no other recipe in edge-* ships /etc/sudoers.d/. The bench
+# override 15-edge-wheel-nopasswd is shipped by the edge-sudoers-nopasswd
+# sub-package of THIS recipe and pulled into edge-image-dev only. sudo evaluates drop-ins in lexical
 # order, last match wins per spec, so 15-… overrides the password
 # requirement above only when the sub-package is installed.
 # edge-image-base and edge-image-prod do NOT install it. Any other recipe that ships a

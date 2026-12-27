@@ -9,6 +9,10 @@ inherit edge-ab-image
 
 WKS_SEARCH_PATH = "${THISDIR}/files/wic"
 
+# sudo asks for the password except for reboot and power-off. An update goes
+# through RAUC's D-Bus service, which needs no sudo.
+IMAGE_INSTALL:append = " edge-sudoers-power"
+
 # Bootchain updaters, named by the board (EDGE_MACHINE_BOOTLOADER_UPDATE_INSTALL).
 # Off by default: single-copy bootchain storage. BOOTLOADER_UPDATE=1.
 EDGE_ENABLE_BOOTLOADER_UPDATE ?= "0"

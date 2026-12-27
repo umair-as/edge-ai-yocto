@@ -115,6 +115,14 @@ define require_ta_key
 	@test "$(BOARD)" != rzv2l || test -f keys/dev/optee/ta-signing.pub.pem || ./scripts/optee-ta-key-init.sh
 endef
 
+# sshd on every image accepts only this key. Not generated here: ssh-keygen asks
+# for a passphrase. A composed kas file may name another public key.
+define require_ssh_key
+	@test -f keys/dev/ssh/devel.pub \
+	   || grep -qE '^[[:space:]]*EDGE_DEVEL_SSH_PUBKEY_FILE[[:space:]]*\??=[[:space:]]*"[^"]' $(subst :, ,$(STACK)) 2>/dev/null || { \
+		echo "SSH key missing at keys/dev/ssh/. Run: ./scripts/ssh-key-init.sh"; exit 1; }
+endef
+
 define require_rzv2l
 	@test "$(BOARD)" = rzv2l || { echo "$@: RZ/V2L only (BOARD=rzv2l)"; exit 1; }
 endef
@@ -142,6 +150,7 @@ help: ## this list
 	@echo "Composition: $(STACK)"
 
 base: | $(KAS_DIRS) ## edge-image-base (dev tier)
+	$(require_ssh_key)
 	$(require_module_key)
 	$(layout_guard)
 	$(check_rauc_keys)
@@ -149,6 +158,7 @@ base: | $(KAS_DIRS) ## edge-image-base (dev tier)
 
 dev: | $(KAS_DIRS) ## edge-image-dev (dev tier; debug, profiling and stress tools)
 	$(require_module_key)
+	$(require_ssh_key)
 	$(layout_guard)
 	$(check_rauc_keys)
 	$(call kas_run,EDGE_PROFILE=dev,bitbake edge-image-dev)
@@ -156,6 +166,7 @@ dev: | $(KAS_DIRS) ## edge-image-dev (dev tier; debug, profiling and stress tool
 prod: | $(KAS_DIRS) ## edge-image-prod (prod tier; hardened, no package management)
 	$(require_module_key)
 	$(layout_guard)
+	$(require_ssh_key)
 	$(check_rauc_keys)
 	$(require_ta_key)
 	$(call kas_run,EDGE_PROFILE=prod,bitbake edge-image-prod)
@@ -165,7 +176,7 @@ bundle: | $(KAS_DIRS) ## edge-bundle (.raucb) for OTA; builds the image too
 		echo "bundle: IMAGE=dev|prod selects tier and image together; drop EDGE_PROFILE/BUNDLE_IMAGE_NAME"; exit 1; }
 	@case "$(IMAGE)" in dev|prod) ;; *) echo "IMAGE=$(IMAGE): expected dev or prod"; exit 1;; esac
 	$(require_rauc_signer)
-	$(require_ta_key)
+	$(require_ssh_key)
 	$(require_module_key)
 	$(layout_guard)
 	$(check_rauc_keys)

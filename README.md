@@ -34,7 +34,9 @@
 ```bash
 # 1. Provide operator credentials (never committed)
 cp kas/local.yml.example kas/local.yml
-$EDITOR kas/local.yml          # set EDGE_DEFAULT_PASSWORD_HASH (openssl passwd -6)
+$EDITOR kas/local.yml          # cache paths
+./scripts/set-image-password.sh   # serial console password
+./scripts/ssh-key-init.sh         # SSH key; SSH accepts no password
 
 # 2. Generate the dev RAUC PKI (required: bundle encryption is on by default)
 ./scripts/rauc-init-certs.sh
