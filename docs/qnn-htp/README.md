@@ -13,7 +13,7 @@ through a shipped Quadlet. The model is compiled on the host from ONNX.
 |---|---|
 | Board | Arduino VENTUNO Q (QCS8275), compute DSP `cdsp` (Hexagon v75), remoteproc `qcom/qcs8300/cdsp0.mbn` |
 | Composition | `kas/accel/qnn-htp-v75.yml`, included by `kas/machines/ventuno-q.yml`; `EDGE_ACCEL = "qnn-htp-v75"` |
-| Packages | `packagegroup-edge-accel-qnn-htp-v75`: `fastrpc` (libcdsprpc, DSP daemons), `qairt-sdk` 2.50.0.260828 (host runtime, `qnn-*` tools), `qairt-sdk-hexagon-v75` (DSP skels), `edge-qnn-htp-quadlet`; all from meta-qcom except the Quadlet |
+| Packages | `packagegroup-edge-accel-qnn-htp-v75`: `fastrpc` (libcdsprpc, DSP daemons), `qairt-sdk` 2.53.0.261127 (host runtime, `qnn-*` tools), `qairt-sdk-hexagon-v75` (DSP skels), `edge-qnn-htp-quadlet`; all from meta-qcom except the Quadlet |
 | Device policy | `/dev/fastrpc-cdsp` is `root:fastrpc 0640` (libcdsprpc opens it read-only); `/dev/dma_heap/system` is `root:dmaheap 0660` with a `group:fastrpc:rw` ACL (meta-qcom udev rules) |
 | Identity | `edge-ctr` (uid 608) joins `fastrpc` (`EDGE_ACCEL_SUPPLEMENTARY_GROUPS`); that one group opens both nodes |
 | Rootless path | `qnn-htp-inference` Quadlet: both nodes passed in with `keep-groups`, `/sys/firmware` unmasked, no network, runtime from the host's `/usr` |
@@ -83,7 +83,7 @@ change in the image needs the binary regenerated.
 
 The reference model is `resnet18-v1-7.onnx` from the ONNX model zoo, the
 model the DRP-AI path compiles. Host tooling is the QAIRT SDK of the same
-release as the image (2.50.0.260828, the archive meta-qcom fetches), on a
+release as the image (2.53.0.261127, the archive meta-qcom fetches), on a
 host the SDK supports, with Python 3.12 in a virtual environment holding the
 dependency versions the SDK's `bin/check-python-dependency` and
 `docs/QAIRT-Docs/QNN/general/setup/linux_setup.html` list (including
