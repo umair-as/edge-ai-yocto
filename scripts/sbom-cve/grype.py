@@ -1,58 +1,13 @@
-#!/usr/bin/env python3
-"""
-Reconcile Grype findings against the in-tree sbom-cve-check report and
-report the CVEs Grype flags that sbom-cve-check did NOT.
+# SPDX-License-Identifier: MIT
+"""Compare an optional Grype scan against Yocto recipe and CVE pairs."""
 
-Breadth check for the SBOM/CVE vulnerability-management workflow. Answers
-one question: which (package, CVE) pairs does Grype surface that
-sbom-cve-check never evaluated -- the false-negative-coverage delta.
-
-Identity reconciliation (the crux):
-  sbom-cve-check keys vulnerabilities by RECIPE name (e.g. "openssl").
-  Grype keys by installed-package name (e.g. "libcrypto3") plus a PURL/CPE.
-  For RPM artifacts Grype carries the source package (the Yocto recipe PN)
-  in artifact.upstreams[].name / metadata.sourceRpm -- that is the bridge.
-  Each Grype match is resolved to a set of candidate recipe names; a match
-  is "reconciled" when any candidate is a package sbom-cve-check knows.
-
-Buckets (every Grype CVE finding lands in exactly one):
-  overlap        - (recipe, CVE) already in sbom-cve-check (any status). Agreement.
-  new            - recipe IS known to sbom-cve-check, but it never listed this
-                   CVE for it. The headline: a genuine miss on a tracked package.
-  irreconcilable - Grype's package maps to no sbom-cve-check recipe (name
-                   normalization fails / package absent from the Yocto SBOM).
-                   Reported SEPARATELY -- not counted as "new".
-  non-cve        - Grype finding with no CVE id (GHSA/other only). Cannot be
-                   reconciled on CVE identity; reported separately.
-
-Read-only over build/scans + build/*/tmp/deploy. Produces no build state.
-
-Produce the Grype scan first (binary from install-scanners.sh):
-  mkdir -p build/scans
-  .tooling/bin/grype dir:<extracted-rootfs> -o json \
-      > build/scans/grype-scan-$(date +%Y%m%d%H%M%S).json
-
-Usage:
-  scripts/cve-reconcile.py                         # auto-locate newest inputs
-  scripts/cve-reconcile.py --grype G --yocto Y
-  scripts/cve-reconcile.py --new-csv new.csv --irrecon-csv irr.csv
-"""
-
-import argparse
 import csv
-import glob
-import json
 import os
 import re
-import sys
 
-YOCTO_GLOB = "build/*/tmp/deploy/images/*/*.sbom-cve-check.yocto.json"
-# Grype scan output is a build artifact (gitignored under build/). The
-# grype-scan-* prefix keeps the DB sidecar (grype-db-status.json) out of the glob.
-GRYPE_GLOB = "build/scans/grype-scan-*.json"
-
-# Recipe whose CVEs are kernel-side; matches cve-report.py.
-KERNEL_PKG = "linux-renesas"
+from reports import (
+    REPORT_SUFFIX, die, load, report_kernel_recipes, select_report,
+)
 
 # Grype severity -> print order.
 SEV_ORDER = ["Critical", "High", "Medium", "Low", "Negligible", "Unknown"]
@@ -60,28 +15,6 @@ SEV_ORDER = ["Critical", "High", "Medium", "Low", "Negligible", "Unknown"]
 CVE_RE = re.compile(r"^CVE-\d{4}-\d+$", re.I)
 # Strip trailing -<version>-<release>.src.rpm from a sourceRpm string.
 SRPM_RE = re.compile(r"^(.+?)-[^-]+-[^-]+\.src\.rpm$")
-
-
-def die(msg):
-    print("error: %s" % msg, file=sys.stderr)
-    sys.exit(1)
-
-
-def newest(pattern, what):
-    hits = glob.glob(pattern)
-    if not hits:
-        die("no %s matching %s -- pass the path explicitly." % (what, pattern))
-    return max(hits, key=os.path.getmtime)
-
-
-def load(path):
-    try:
-        with open(path) as f:
-            return json.load(f)
-    except FileNotFoundError:
-        die("input not found: %s" % path)
-    except json.JSONDecodeError as e:
-        die("malformed JSON in %s: %s" % (path, e))
 
 
 # --------------------------------------------------------------------------
@@ -222,14 +155,10 @@ def reconcile(grype, known_pairs, known_recipes):
     return {k: list(v.values()) for k, v in buckets.items()}
 
 
-def is_kernel(record):
-    return record["resolved_recipe"] == KERNEL_PKG
-
-
-def sev_table(records):
+def sev_table(records, kernel_names):
     counts = {s: {"kernel": 0, "userland": 0} for s in SEV_ORDER}
     for record in records:
-        side = "kernel" if is_kernel(record) else "userland"
+        side = "kernel" if record["resolved_recipe"] in kernel_names else "userland"
         counts[record["severity"]][side] += 1
     return counts
 
@@ -259,18 +188,17 @@ def descriptor_provenance(grype, grype_path):
     return prov
 
 
-def main(argv):
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--grype", help="grype JSON (default: newest %s)" % GRYPE_GLOB)
-    ap.add_argument("--yocto", help="sbom-cve-check yocto.json (default: newest)")
-    ap.add_argument("--top", type=int, default=40, help="rows per listing")
-    ap.add_argument("--new-csv", help="write all NEW findings to this CSV")
-    ap.add_argument("--irrecon-csv", help="write irreconcilable findings to CSV")
-    args = ap.parse_args(argv)
+def reconcile_report(args):
 
-    grype_path = args.grype or newest(GRYPE_GLOB, "grype JSON")
-    yocto_path = args.yocto or newest(YOCTO_GLOB, "sbom-cve-check yocto.json")
+    yocto_path = select_report(args)
+    grype_path = args.grype
+    if not grype_path:
+        if not yocto_path.name.endswith(REPORT_SUFFIX):
+            die("pass --grype for a Yocto report with a nonstandard filename")
+        stem = yocto_path.name.removesuffix(REPORT_SUFFIX)
+        grype_path = yocto_path.with_name(stem + ".grype.json")
+        if not grype_path.is_file():
+            die(f"no matching scan at {grype_path}. Pass --grype for this image.")
     grype = load(grype_path)
     yocto_data = load(yocto_path)
     known_pairs, known_recipes = build_yocto_index(yocto_data)
@@ -299,7 +227,7 @@ def main(argv):
           ("non-cve findings", len(non_cve)))
 
     print("\n=== NEW findings by severity (kernel / userland) ===")
-    sev_counts = sev_table(new)
+    sev_counts = sev_table(new, report_kernel_recipes(yocto_data))
     print("  %-12s %8s %10s %8s" % ("SEVERITY", "kernel", "userland", "total"))
     total_kernel = total_userland = 0
     for severity in SEV_ORDER:
@@ -359,7 +287,3 @@ def write_csv(path, records):
         for record in sorted(records, key=lambda r: (SEV_ORDER.index(r["severity"]),
                                                      r["resolved_recipe"])):
             w.writerow([record.get(c, "") for c in cols])
-
-
-if __name__ == "__main__":
-    main(sys.argv[1:])

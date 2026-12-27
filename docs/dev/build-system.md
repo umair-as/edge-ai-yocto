@@ -94,8 +94,8 @@ encryption off.
   `TMPDIR`. It does not use `kas purge`, which on kas 4.8.2 also removes
   `KAS_REPO_REF_DIR`. Downloads, sstate and `kas/local.yml` are untouched.
 - `make lock` writes `kas/base.lock.yml`, freezing floating branches to SHAs.
-- `make cve ARGS='<subcommand> …'` runs `scripts/cve-monitor.py` on the host
-  (no kas); its `--help` lists the subcommands and options.
+- `make cve ARGS='<subcommand> …'` runs host analysis and release monitoring.
+  Use `make cve` for help and see [CVE triage](../security/cve-triage.md).
 - `make dtb-diff OLD=… NEW=…` compares two DTBs or UKIs node by node (status,
   `reg`, `compatible`) and fails when a node becomes enabled that `ACCEPT=`
   does not list. It is a review aid for kernel and layer bumps, not a full

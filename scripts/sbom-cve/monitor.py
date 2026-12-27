@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
 """
 Host-side CVE monitor for an archived image release (stdlib only).
 
@@ -28,7 +28,6 @@ scan is followed by a check of the repository state and of the repro TOML
 git_refs.
 """
 
-import argparse
 import csv
 import datetime
 import hashlib
@@ -37,7 +36,6 @@ import os
 import re
 import shutil
 import subprocess
-import sys
 import tomllib
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -516,10 +514,8 @@ def write_outputs(out, work, d_rel, d_prev):
 
 # --------------------------------------------------------------------- main
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    sp = p.add_subparsers(dest="cmd", required=True)
-    s = sp.add_parser("archive")
+def register(sp):
+    s = sp.add_parser("archive", help="archive release artifacts and a package map")
     s.add_argument("--release", required=True)
     s.add_argument("--image-dir", required=True)
     s.add_argument("--image", required=True)
@@ -530,28 +526,17 @@ def main():
     s.add_argument("--provenance-note", help="how the feeds snapshot was established, "
                    "e.g. reconstructed by calibration rather than recorded at scan time")
     s.set_defaults(fn=cmd_archive)
-    s = sp.add_parser("refresh")
+    s = sp.add_parser("refresh", help="fetch and seal advisory snapshots")
     s.add_argument("--feeds", required=True)
     s.add_argument("--nvd-ref")
     s.add_argument("--cvelist-ref")
     s.add_argument("--no-fetch", action="store_true")
     s.set_defaults(fn=cmd_refresh)
-    s = sp.add_parser("calibrate")
+    s = sp.add_parser("calibrate", help="verify an archived scan is reproducible")
     s.add_argument("--release", required=True)
     s.set_defaults(fn=cmd_calibrate)
-    s = sp.add_parser("monitor")
+    s = sp.add_parser("monitor", help="compare a new scan with an archived release")
     s.add_argument("--release", required=True)
     s.add_argument("--feeds", required=True)
     s.add_argument("--run", required=True)
     s.set_defaults(fn=cmd_monitor)
-    a = p.parse_args()
-    try:
-        a.fn(a)
-    except Fail as e:
-        print(f"cve-monitor: FAIL: {e}", file=sys.stderr)
-        return 1
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

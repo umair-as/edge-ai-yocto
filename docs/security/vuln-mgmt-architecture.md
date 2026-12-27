@@ -19,7 +19,7 @@ landscape the stack is drawn from).
 
 ## Pipeline
 
-![Pipeline: create-spdx + CVE_STATUS feed sbom-cve-check; rootfs feeds grype dir:; both feed the four read-only analysis scripts](diagrams/vuln-mgmt-pipeline.svg)
+![Pipeline: create-spdx + CVE_STATUS feed sbom-cve-check; rootfs feeds grype dir:; both feed the read-only analysis commands](diagrams/vuln-mgmt-pipeline.svg)
 
 - **In-tree CVE engine:** `sbom-cve-check`, the CVE tool in wrynose oe-core,
   wired in the edge distro. It re-scans without a full rebuild and consumes
@@ -28,8 +28,8 @@ landscape the stack is drawn from).
   3.0.1, so scanners are fed the extracted **rootfs**, not the SBOM.
 - **Breadth scanner:** Grype (`dir:` over the extracted rootfs) — the only
   third-party scanner in use.
-- **Analysis scripts** (stdlib-only, read-only over `build/*/tmp/deploy`):
-  `cve-report.py`, `sbom-report.py`, `cve-reconcile.py`, `cve-triage-funnel.py`.
+- **Host analysis** uses `make cve` for CVE reports, SPDX inventory,
+  kernel checks and Grype comparison. See [CVE triage](cve-triage.md).
   Scanner pins live in `install-scanners.sh` (binaries gitignored under
   `.tooling/`).
 - **Remediation proposal tooling:**
@@ -45,15 +45,10 @@ The workstream rests on seven principles. Each states *what* it guarantees for a
 reviewer first, then how it is implemented.
 
 ### D1 — Triage collapses a scary count into a human-sized worklist
-The raw report lists hundreds of "Unpatched" CVEs; the large majority are NVD
-CPE over-matching (an open-ended version range, a same-named but different
-codebase, one CVE counted once per sub-package), not real exposure.
-`cve-triage-funnel.py` sets the kernel aside, collapses the duplicate matches of
-a single CVE across related packages, auto-*proposes* a disposition only where
-the fix data is unambiguous, and escalates the rest — each item pre-loaded with
-the evidence a reviewer needs: which package actually holds the code, the CVSS
-vector, the known fix, and the checks to run on the device. The output is a
-short list of genuine judgment calls, not a wall of noise.
+`report --group` ranks userland CVEs by score. A shared ID appears once
+with all matching recipes and versions. Reviewers check each match against
+the shipped code and upstream advisory. Kernel findings have a separate
+[configuration and source review](kernel-cve-triage.md).
 
 ### D2 — Every suppression is recorded in version control and is auditable
 A decision that a CVE does not apply lives in the tree as a `CVE_STATUS`
@@ -192,7 +187,7 @@ designed, not yet demonstrated (OQ-6).
 > figures, not the residual exposure — later campaign reports carry their own
 > dated measurements; re-run the scripts against the current build to refresh.
 
-**CVE report** (`cve-report.py`) — 17,943 CVEs evaluated:
+**CVE report** (`report`) — 17,943 CVEs evaluated:
 
 | | Status | Count |
 |---|---|---|
@@ -209,19 +204,19 @@ Severity across all 472 Unpatched: **1 critical**, 79 high, 181 medium, 25 low,
 > [`kernel-cve-bump-cip14.md`](kernel-cve-bump-cip14.md). The numbers in this
 > measured-baseline snapshot are otherwise left as recorded.
 
-**Triage funnel** (`cve-triage-funnel.py`) — 📉 **472 raw → 43 userland
+**Historical triage funnel** — 📉 **472 raw → 43 userland
 decision-units**. The kernel (387) is set aside; duplicate matches of one CVE
 collapse (42 absorbed). Of the 43, one is auto-proposed and 42 escalate to the
 human worklist.
 
-**Cross-scanner breadth** (`cve-reconcile.py`, Grype over the rootfs) — 🔍 **50
+**Cross-scanner breadth** (`reconcile`, Grype over the rootfs) — 🔍 **50
 CVEs Grype flags that `sbom-cve-check` never evaluated, 0 overlap** — every one
 inside vendored Go dependencies (`golang.org/x/crypto` incl. criticals,
 `docker`, `buildkit`, `grpc`) that recipe-based scanning cannot see. This run
 had Grype's OS-package matchers disabled by distro detection (`ID=edge-ai`), so
 it covers only the language layer (OQ-2).
 
-**SBOM** (`sbom-report.py`) — 📦 484 recipes · 1,101 installed packages · 2,112
+**SBOM** (`sbom`) — 📦 484 recipes · 1,101 installed packages · 2,112
 fetched source artifacts (**100% carry a download URL**) · 223 licenses; 5 built
 packages without a declared license. (Built packages have no download URL *by
 design* — SPDX 3.0 puts the URL on the `source`-purpose node, not the built one.)
@@ -254,7 +249,7 @@ the recipes share `CVE_PRODUCT`. The fixed code itself remains attributable
 only to the shipped sandbox launcher; the other ten rows are duplicate matches
 of the shared product identity. No target `cpe-incorrect` suppressions are
 used. The generated `yocto.json` already records all eleven rows as `Patched`;
-`scripts/cve-report.py` reads those flat package/issue rows and does not merge
+`python3 scripts/sbom-cve report` reads those flat package/issue rows and does not merge
 them. Consumers needing relationship detail must inspect the SPDX VEX artifact.
 
 ## Open questions
@@ -307,9 +302,6 @@ close it — where a single concrete action would close one, it is named.
   *confirmed to work* (it moves not-affected/fixed findings to ignored). Wiring
   the Yocto VEX export through to it and measuring the suppressed result is not
   yet done.
-- **OQ-7 — funnel convergence.** The funnel does not yet read already-recorded
-  `CVE_STATUS`, so ratified CVEs re-surface in the worklist. Adding that pass is
-  what makes the worklist shrink as decisions accrue.
 - **OQ-8 — inherited suppressions.** Most Ignored CVEs (the 896 above) are
   inherited from upstream layers, not decided here — yet each ships as a
   product `doesNotAffect` assertion in the exported VEX. They therefore
