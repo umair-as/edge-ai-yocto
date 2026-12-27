@@ -22,7 +22,20 @@ RDEPENDS:${PN} = " \
     cryptsetup \
     sudo \
     edge-sshd-hardening \
-    packagegroup-core-selinux \
+    ${EDGE_SELINUX_PACKAGES} \
     refpolicy-mcs \
     selinux-autorelabel \
+"
+
+# refpolicy builds the policy on the host. Keep loading, status and
+# filesystem labelling on prod without the policy development suite.
+EDGE_SELINUX_PACKAGES = "packagegroup-core-selinux"
+EDGE_SELINUX_PACKAGES:prod = " \
+    libselinux-bin \
+    policycoreutils-loadpolicy \
+    policycoreutils-sestatus \
+    policycoreutils-setfiles \
+    policycoreutils-fixfiles \
+    policycoreutils-secon \
+    selinux-labeldev \
 "
