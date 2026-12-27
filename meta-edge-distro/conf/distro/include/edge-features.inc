@@ -131,12 +131,14 @@ EDGE_DEV_NETBOOT ?= "0"
 # keys/dev/rauc/ does not exist yet, so a fresh checkout's first build fails
 # fast and legibly rather than silently shipping an unencrypted image.
 #
-# Consequence of the default: every default image carries the same shared
+# Consequence of the default: every dev image carries the same shared
 # recipient private key at /etc/ota/bundle-decrypt.key. ADR-0009 is explicit
 # that this is a development/integration baseline, not a per-device
 # revocation design — offline image access or a root compromise on any one
-# device discloses the key for the whole fleet.
-EDGE_ENABLE_RAUC_BUNDLE_ENCRYPTION ?= "1"
+# device discloses the key for the whole fleet. Hence off on prod, where
+# ota-certs refuses a private key; bundles stay signed there. A device key in a
+# PKCS#11 token (empty EDGE_RAUC_DECRYPT_KEY_SRC) allows turning it on.
+EDGE_ENABLE_RAUC_BUNDLE_ENCRYPTION ?= "${@'0' if d.getVar('EDGE_PROFILE') == 'prod' else '1'}"
 
 # Declared at this global scope, not just in edge-bundle-crypt.inc (which
 # carries an identical ?= as a standalone-recipe fallback), so that

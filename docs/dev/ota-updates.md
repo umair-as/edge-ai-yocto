@@ -297,6 +297,15 @@ bundle it is ever offered can be `crypt` immediately.
    another image update to take effect, since the allowlist ships in the
    image.
 
+### Prod images
+
+Encryption defaults to off on prod. It needs a private key on the device, the
+file-based key is the same on every device, and `ota-certs` fails a prod build
+that would install one. Prod bundles are signed and use the `verity` format, so
+a device must accept `verity` (the default list does). With a device key in a
+PKCS#11 token, set `EDGE_ENABLE_RAUC_BUNDLE_ENCRYPTION = "1"` and an empty
+`EDGE_RAUC_DECRYPT_KEY_SRC`.
+
 ### Turning it off
 
 `EDGE_ENABLE_RAUC_BUNDLE_ENCRYPTION = "0"` opts back out to the old

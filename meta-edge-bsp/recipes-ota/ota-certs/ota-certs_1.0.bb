@@ -82,6 +82,15 @@ do_install() {
 EDGE_RAUC_DECRYPT_CHECKSUMS = "${@' '.join(p + ':True' for p in (d.getVar('EDGE_RAUC_DECRYPT_KEY_SRC'), d.getVar('EDGE_RAUC_DECRYPT_CERT_SRC')) if p) if d.getVar('EDGE_ENABLE_RAUC_BUNDLE_ENCRYPTION') == '1' else ''}"
 do_install[file-checksums] += "${EDGE_RAUC_DECRYPT_CHECKSUMS}"
 
+# A private key in the image is the same key on every device, and anyone with
+# one image has it (ADR-0009: development baseline only).
+do_install:append() {
+    if [ "${EDGE_PROFILE}" = "prod" ] && \
+       grep -rlq 'PRIVATE KEY' ${D}${sysconfdir}/ota; then
+        bbfatal "prod image would carry a shared private key: $(grep -rl 'PRIVATE KEY' ${D}${sysconfdir}/ota | sed 's|^${D}||' | tr '\n' ' '). Unset EDGE_OTA_CERT_DIR or remove its device.key, and leave EDGE_ENABLE_RAUC_BUNDLE_ENCRYPTION at 0 or set EDGE_RAUC_DECRYPT_KEY_SRC to empty with a PKCS#11 device key."
+    fi
+}
+
 FILES:${PN} = " \
     ${sysconfdir}/ota \
     ${sysconfdir}/ota/* \

@@ -81,7 +81,7 @@ the image SBOM and CVE report to a dev bundle; prod bundles always carry it.
 
 Bundle targets need the RAUC signing chain under `keys/dev/rauc/`
 (`scripts/rauc-init-certs.sh`). Image builds need its recipient key when
-bundle encryption is on (`EDGE_ENABLE_RAUC_BUNDLE_ENCRYPTION`, default `1`);
+bundle encryption is on (`EDGE_ENABLE_RAUC_BUNDLE_ENCRYPTION`, default `1` on dev and `0` on prod);
 make prints a note when the key is missing and no composed kas file turns
 encryption off.
 
