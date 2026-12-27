@@ -1,7 +1,7 @@
-SUMMARY     = "systemd-networkd .network units, generated from board facts"
+SUMMARY     = "systemd-networkd units from board facts, and resolver policy"
 DESCRIPTION = "Generates one Unmanaged=yes unit per interface in \
-EDGE_UNMANAGED_IFACES and a DHCP uplink unit for EDGE_UPLINK_IFACE. Interface \
-roles are board facts, so the units are templated rather than shipped."
+EDGE_UNMANAGED_IFACES and a DHCP uplink unit for EDGE_UPLINK_IFACE, both board \
+facts, and turns off LLMNR and mDNS in systemd-resolved."
 HOMEPAGE    = "https://github.com/umair-as/edge-ai-yocto"
 SECTION     = "console/network"
 LICENSE     = "MIT"
@@ -10,6 +10,7 @@ LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda
 SRC_URI = " \
     file://uplink.network.in \
     file://unmanaged.network.in \
+    file://10-edge-resolved.conf \
 "
 
 # Installs interface names read from the board include, so the output is
@@ -55,9 +56,12 @@ named after the interface and cannot be guessed."
     if grep -l '@[A-Z_]*@' ${D}${sysconfdir}/systemd/network/*.network; then
         bbfatal "Unexpanded @TOKEN@ left in a generated .network unit"
     fi
+
+    install -D -m 0644 ${UNPACKDIR}/10-edge-resolved.conf \
+        ${D}${sysconfdir}/systemd/resolved.conf.d/10-edge-resolved.conf
 }
 
 do_install[vardeps] += "EDGE_UNMANAGED_IFACES EDGE_UPLINK_IFACE"
 
-FILES:${PN}     = "${sysconfdir}/systemd/network/*.network"
-CONFFILES:${PN} = "${sysconfdir}/systemd/network/*.network"
+FILES:${PN}     = "${sysconfdir}/systemd/network/*.network ${sysconfdir}/systemd/resolved.conf.d/*.conf"
+CONFFILES:${PN} = "${sysconfdir}/systemd/network/*.network ${sysconfdir}/systemd/resolved.conf.d/*.conf"

@@ -1,0 +1,20 @@
+[Unit]
+Description=EDGE host firewall
+Documentation=man:nft(8)
+DefaultDependencies=no
+# An NFS root is mounted before the rules load; dropping its traffic hangs the
+# board.
+ConditionKernelCommandLine=!root=/dev/nfs
+After=systemd-modules-load.service local-fs.target
+Before=network-pre.target shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/nftables/edge-firewall.nft
+ExecReload=/usr/sbin/nft -f /etc/nftables/edge-firewall.nft
+
+[Install]
+WantedBy=sysinit.target

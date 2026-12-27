@@ -1,6 +1,6 @@
 SUMMARY     = "Edge base runtime: brand, slot udev, persistence, hardening"
 DESCRIPTION = "Runtime packages in every edge image tier: brand assets, systemd presets, \
-sudo/sysctl/journald hardening, audit, slot udev rules. \
+sudo/sysctl/journald hardening, audit, host firewall, slot udev rules. \
 OTA backend packages come from edge-ota-${EDGE_OTA_BACKEND}.inc."
 HOMEPAGE    = "https://github.com/umair-as/edge-ai-yocto"
 SECTION     = "base"
@@ -22,6 +22,7 @@ RDEPENDS:${PN} = " \
     edge-pstore-persist \
     edge-watchdog \
     edge-audit \
+    edge-firewall \
     packagegroup-edge-security \
     systemd-networkd \
     edge-network-units \

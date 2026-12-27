@@ -80,6 +80,7 @@ offline runner, a signature policy for the base image, and a verified model stor
 | 1.c — Kernel hardening | ✅ | `security-hardening.cfg` plus hardening arguments embedded in the signed slot DTBs. LSM stack includes lockdown, yama, landlock, SELinux, and BPF (BPF last, or it shadows SELinux's procattr hooks); lockdown is compiled but not activated. The prod `.config` is gated against a KSPP baseline in every prod kernel build (`do_edge_khc_gate`, `edge-kernel-policy.inc`); snapshot and baseline in [kernel-config/](kernel-config/README.md). |
 | 1.d — Sysctl baseline | ✅ | `edge-sysctl-hardening` — CIS L1. |
 | 1.e — Read-only rootfs | ✅ | All A/B images use a read-only dm-verity mapping; persistent writes live under `/data`. |
+| 1.f — Host firewall | ✅ | `edge-firewall` on every image: inbound default drop, SSH accepted. LLMNR and mDNS are off in `systemd-resolved`. Container ports published on the host are forwarded and not filtered. |
 
 ### 2. Known vulnerabilities at release
 
