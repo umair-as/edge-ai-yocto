@@ -23,11 +23,10 @@ log() { echo "[edge-ssh-host-keys-persist] $*"; }
 mkdir -p "${PERSIST_DIR}" "${LIVE_DIR}"
 chmod 0700 "${PERSIST_DIR}" "${LIVE_DIR}"
 
-# Only ed25519 is managed — the edge sshd policy (sshd_hardening.conf) ships an
-# ed25519-only HostKey. ed25519 generation is instant (no RSA keygen cost).
-# shellcheck disable=SC2043  # single-entry list keeps the per-type variables
-for kt in ed25519; do
-    priv="ssh_host_${kt}_key"
+# The HostKey types of sshd_hardening.conf. ed25519 comes first, so a failure on
+# the other one leaves SSH working.
+for kt in ed25519 mldsa44-ed25519; do
+    priv="ssh_host_$(echo "${kt}" | tr - _)_key"
     pub="${priv}.pub"
     p_priv="${PERSIST_DIR}/${priv}"
     p_pub="${PERSIST_DIR}/${pub}"

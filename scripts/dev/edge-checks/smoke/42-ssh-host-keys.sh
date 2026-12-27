@@ -5,7 +5,7 @@ edge_check persist.ssh-host-keys core "sshd host keys persistence" chk_ssh_host_
 
 chk_ssh_host_keys() {
     local kt live persist live_fp
-    for kt in ed25519 rsa ecdsa; do
+    for kt in ed25519 mldsa44_ed25519 rsa ecdsa; do
         live="/run/edge-sshd-keys/ssh_host_${kt}_key.pub"
         persist="/data/ssh/ssh_host_${kt}_key.pub"
         if sudo -n test -s "${live}" 2>/dev/null; then
