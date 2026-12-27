@@ -20,7 +20,7 @@ repos:
   meta-raspberrypi:
     url: https://github.com/agherzan/meta-raspberrypi.git
     branch: wrynose
-    commit: 919588393f41b48cb6c5d832aa35e58a19b6762d
+    commit: 809418d583e39c6747c3c81f9d2f2c26aa78930c
     # The layer sits at the repo root, not in a subdirectory.
     layers:
       .:
