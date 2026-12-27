@@ -8,7 +8,7 @@ ConditionFileNotEmpty=!/run/edge-sshd-keys/ssh_host_ed25519_key
 # Fallback host-key generator: edge-ssh-host-keys-persist is the primary one
 # (generate-or-restore from /data into the same /run dir, ordered before this
 # unit). This only fires if that did not run (e.g. broken /data), and
-# generates just the ed25519 key — the sole HostKey in sshd_hardening.conf —
+# generates just the ed25519 key, the HostKey that every client accepts,
 # volatile in /run because the rootfs is immutable and /data is unavailable
 # in exactly this case. ed25519 is instant; no RSA cost.
 # The Condition above keeps ssh-keygen from prompting on an existing key.

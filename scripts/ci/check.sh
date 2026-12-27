@@ -48,8 +48,10 @@ slow() {
     fi
 }
 
+# openssh/openssh/ holds unmodified OE-Core files, kept identical to upstream.
 run_shellcheck() {
     { git ls-files '*.sh'; git grep -lI -E '^#!.*(ba)?sh( |$)' -- ':!*.patch'; } \
+        | grep -v '/recipes-connectivity/openssh/openssh/' \
         | sort -u | xargs shellcheck -S warning
 }
 
