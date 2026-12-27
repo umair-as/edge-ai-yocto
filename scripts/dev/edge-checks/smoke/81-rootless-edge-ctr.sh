@@ -52,7 +52,13 @@ chk_rootless_edge_ctr() {
     if ectr podman run -d --name edge-smoke-port -p 127.0.0.1:18089:80 docker.io/library/alpine:3 \
             sh -c 'while true; do printf "HTTP/1.0 200 OK\r\n\r\nedge-smoke\n" | nc -l -p 80; done' >/dev/null 2>&1; then
         sleep 2
-        if curl -s --max-time 5 http://127.0.0.1:18089/ 2>/dev/null | grep -qx edge-smoke; then
+        # Prod images ship wget but no curl.
+        if command -v curl >/dev/null 2>&1; then
+            out=$(curl -s --max-time 5 http://127.0.0.1:18089/ 2>/dev/null)
+        else
+            out=$(wget -q -T 5 -O - http://127.0.0.1:18089/ 2>/dev/null)
+        fi
+        if printf '%s\n' "${out}" | grep -qx edge-smoke; then
             pass "edge-ctr rootless published port answers"
         else
             fail "edge-ctr rootless published port did not answer on 127.0.0.1:18089"

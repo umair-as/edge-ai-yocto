@@ -46,7 +46,7 @@ chk_accel_dxm1() {
         # BusyBox ps has no -C; read the main PID's uid from /proc instead.
         dx_pid=$(systemctl show -p MainPID --value dxrtd.service 2>/dev/null)
         dx_uid=$(awk '/^Uid:/{print $2}' "/proc/${dx_pid:-0}/status" 2>/dev/null)
-        dx_user=$(getent passwd "${dx_uid:-}" 2>/dev/null | cut -d: -f1)
+        dx_user=$(id -un "${dx_uid:-}" 2>/dev/null)
         [ "${dx_user}" = "dxrt" ] && pass "dxrtd active as dxrt" || fail "dxrtd active but running as '${dx_user:-?}' (uid ${dx_uid:-?}; expected dxrt)"
     else
         fail "dxrtd.service not active ($(systemctl is-active dxrtd.service 2>/dev/null)) — ConditionPathExistsGlob=/dev/dxrt* unmet, or the daemon failed"

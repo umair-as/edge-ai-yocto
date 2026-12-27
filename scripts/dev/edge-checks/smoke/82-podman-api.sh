@@ -7,7 +7,7 @@ edge_check containers.api-socket core "Podman API socket (user managers)" chk_po
 
 # api_check <label> <uid> <prefix...>: one user manager's API socket.
 api_check() {
-    local label=$1 uid=$2 failed_units ping
+    local label=$1 sock="/run/user/$2/podman/podman.sock" failed_units request answer
     shift 2
     if [ "$("$@" systemctl --user is-active podman.socket 2>/dev/null)" != "active" ]; then
         fail "${label}: podman.socket not listening"
@@ -24,11 +24,18 @@ api_check() {
     else
         pass "${label}: no failed podman user units"
     fi
-    ping=$("$@" curl -s --max-time 15 --unix-socket "/run/user/${uid}/podman/podman.sock" http://d/_ping 2>/dev/null || true)
-    if [ "${ping}" = "OK" ]; then
-        pass "${label}: API socket activation answers /_ping"
+    # Without curl (prod images) the remote client makes the first request.
+    if command -v curl >/dev/null 2>&1; then
+        request=/_ping
+        answer=$("$@" curl -s --max-time 15 --unix-socket "${sock}" http://d/_ping 2>/dev/null || true)
     else
-        fail "${label}: API socket activation, /_ping returned '${ping:-nothing}'"
+        request="podman --remote info"
+        answer=$(cd /tmp && "$@" timeout 20 podman --remote --url "unix://${sock}" info --format OK 2>/dev/null || true)
+    fi
+    if [ "${answer}" = "OK" ]; then
+        pass "${label}: API socket activation answers ${request}"
+    else
+        fail "${label}: API socket activation, ${request} returned '${answer:-nothing}'"
     fi
 }
 
