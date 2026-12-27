@@ -7,7 +7,8 @@ stack on the EDGE AI OS distro: the minimum attack surface control (1.a) of
 This covers the **normal-world** half only: the client library, the
 supplicant, and the Trusted Applications installed into the image. The
 secure-world half — OP-TEE OS as BL32 in the firmware chain — is not
-optional and is not touched by anything here; see
+optional, and only its [TA signing key](#trusted-application-signing-key) is
+covered here; see
 [uboot-hardening.md](uboot-hardening.md) for the boot chain.
 
 ---
@@ -41,8 +42,20 @@ Selection is not monolithic. Two variables, both declared in
 `tee-supplicant`, and the `tee` group that owns `/dev/tee0` — without it
 the secure world is unreachable from Linux, so it is not a choice.
 
-Everything else is opt-in, which means an image ships a Trusted
-Application only if something asked for it.
+`ta-rzv2l-rs` comes with it on dev and prod: the
+[device signer TA](https://github.com/umair-as/ta-rzv2l-rs) and its
+`signer-client`. The dev image adds `ta-probe`, which the TA repository's board
+test uses (`make test BOARD_BINDIR=/usr/bin`). The recipe pins the TA to the
+OP-TEE build in `optee-os`; the two move together.
+
+The upstream demos are opt-in.
+
+## Secure storage
+
+`tee-supplicant` keeps secure storage in `/data/tee`
+(`/etc/default/tee-supplicant`), because the rootfs is read-only and an update
+replaces it. The signer's key pair lives there, so erasing `/data` gives the
+device a new key. Normal-world root can delete or roll back this storage.
 
 ## Why the demo TAs are off by default
 
@@ -55,9 +68,9 @@ default here; it is now opt-in, for three reasons:
    kernel's privilege level — the one place in the system where the
    normal-world hardening in
    [`README.md`](../../README.md) does not reach.
-2. **The demos are signed with the devkit's default key**, which is public
-   and identical on every OP-TEE build in the world. That is correct for a
-   tutorial and wrong for a fielded image.
+2. **They are tutorial code with no product use.** Signing them with the
+   image's own key makes the secure world accept them, which is right on a
+   bench and wrong in a fielded image.
 3. **Every shipped package is a CVE-tracking obligation.** Packages that no
    workload calls still appear in the SBOM, still surface in the CVE
    report, and still cost triage time — see
@@ -78,6 +91,36 @@ For a bench that always wants them, set the toggle in the operator-private
 ```
 EDGE_ENABLE_OPTEE_EXAMPLES = "1"
 ```
+
+## Trusted Application signing key
+
+The OP-TEE core loads a TA only if its signature verifies against the one
+public key built into BL32. Edge builds in its own key, never upstream's
+`default_ta.pem`, whose private half is published:
+
+| Variable (`edge-floor.inc`) | Default | Used by |
+|---|---|---|
+| `EDGE_OPTEE_TA_PUBLIC_KEY` | `keys/dev/optee/ta-signing.pub.pem` | `optee-os`, `optee-os-tadevkit`: built into the core |
+| `EDGE_OPTEE_TA_SIGN_KEY` | `keys/dev/optee/ta-signing.key` | Recipes that build TAs: signs them |
+
+`scripts/optee-ta-key-init.sh` generates the pair, and the RZ/V2L image,
+bundle and bootloader targets run it when the public key is missing.
+`optee-os` fails to compile if the core holds the default key or lacks the
+configured one.
+
+The private key is read in place and is not passed to `optee-os-tadevkit`,
+which would copy it into the sysroot and sstate. The dev kit therefore still
+exports `default_ta.pem`; a TA signed with it does not load. A TA built
+outside BitBake needs the edge key, for example
+`make TA_SIGN_KEY=<path>/ta-signing.key`.
+
+- **Key change:** the key is part of BL32, so a new key needs a new FIP on the
+  board as well as re-signed TAs. A board with an older FIP refuses them.
+- **Production:** point both variables at a separate key pair, with the
+  private half held off the build host.
+- **xtest:** the "Test subkey verification" case fails by design. Its subkeys
+  chain to the default key and their private halves are published in
+  `optee_test`, so signing them would make the core trust published keys.
 
 ## Consequences of turning the stack off
 
@@ -104,8 +147,8 @@ bitbake-getvar -r packagegroup-edge-optee --value RDEPENDS:packagegroup-edge-opt
 
 | Build | Resolves to |
 |---|---|
-| default | `optee-client` |
-| `OPTEE_EXAMPLES=1` | `optee-client optee-examples` |
+| default | `optee-client ta-rzv2l-rs` |
+| `OPTEE_EXAMPLES=1` | `optee-client ta-rzv2l-rs optee-examples` |
 | `EDGE_ENABLE_OPTEE=0` | packagegroup absent from the image task graph |
 
 ## Verifying on-board
@@ -130,6 +173,8 @@ command -v optee_example_hello_world
 |---|---|
 | `meta-edge-distro/conf/distro/include/edge-features.inc` | Toggle declarations and defaults |
 | `meta-edge-bsp/recipes-core/packagegroups/packagegroup-edge-optee.bb` | Member selection |
+| `meta-edge-bsp/recipes-security/optee/optee-ta-trust.inc` | TA public key for the core and dev kit |
+| `meta-edge-bsp/recipes-security/optee/optee-ta-signing.inc` | TA signing for recipes that build TAs |
 | `meta-edge-bsp/conf/machine/include/edge-board-smarc-rzv2l.inc` | Names the packagegroup in `EDGE_MACHINE_EXTRA_INSTALL`, toggle-gated |
 | `meta-edge-distro/classes/edge-image.bbclass` | Installs `EDGE_MACHINE_EXTRA_INSTALL` |
 | `meta-edge-bsp/recipes-core/images/edge-image-dev.bb` | xtest slice, dev tier only |

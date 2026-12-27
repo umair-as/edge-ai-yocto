@@ -23,6 +23,7 @@ COMPATIBLE_MACHINE:smarc-rzv2l = "smarc-rzv2l"
 # template-instance start.
 FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
 SRC_URI:append = " file://tee-supplicant.default"
+SRC_URI:append:smarc-rzv2l = " file://tee-supplicant-data.conf"
 
 do_install:append() {
     install -d ${D}${sysconfdir}/default
@@ -31,3 +32,14 @@ do_install:append() {
 }
 
 FILES:${PN} += "${sysconfdir}/default/tee-supplicant"
+
+# Secure storage lives on /data/tee; the drop-in creates it before the daemon.
+do_install:append:smarc-rzv2l() {
+    sed -i 's|^OPTARGS=.*|OPTARGS="--fs-parent-path /data/tee"|' \
+        ${D}${sysconfdir}/default/tee-supplicant
+    grep -q '/data/tee' ${D}${sysconfdir}/default/tee-supplicant || \
+        bbfatal "OPTARGS not set in /etc/default/tee-supplicant"
+    install -D -m 0644 ${UNPACKDIR}/tee-supplicant-data.conf \
+        ${D}${systemd_system_unitdir}/tee-supplicant@.service.d/10-edge-data.conf
+}
+FILES:${PN}:append:smarc-rzv2l = " ${systemd_system_unitdir}/tee-supplicant@.service.d"
