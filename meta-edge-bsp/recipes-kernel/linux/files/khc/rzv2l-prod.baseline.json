@@ -34,7 +34,7 @@
     "CONFIG_KSTACK_ERASE": "Fixable: GCC_PLUGIN_STACKLEAK=y on 6.12 (the checker accepts either name), KSTACK_ERASE=y on 6.18. Accepted at baseline creation 2026-10-05; tracked for the prod kernel fragment.",
     "CONFIG_KSTACK_ERASE_METRICS": "Resolved with KSTACK_ERASE / GCC_PLUGIN_STACKLEAK: unset once stack erase is enabled.",
     "CONFIG_KSTACK_ERASE_RUNTIME_DISABLE": "Resolved with KSTACK_ERASE / GCC_PLUGIN_STACKLEAK: unset once stack erase is enabled.",
-    "CONFIG_LOCK_DOWN_KERNEL_FORCE_CONFIDENTIALITY": "Lockdown LSM is built, mode NONE; integrity mode via the signed cmdline is the planned step. Confidentiality also blocks /dev/mem, kprobes, debugfs and BPF kernel reads.",
+    "CONFIG_LOCK_DOWN_KERNEL_FORCE_CONFIDENTIALITY": "Integrity mode is set on the signed prod cmdline, not in Kconfig. Confidentiality also blocks /dev/mem, kprobes, debugfs and BPF kernel reads.",
     "CONFIG_LSM_MMAP_MIN_ADDR": "Fixable: follows from unsetting COMPAT. Accepted at baseline creation 2026-10-05; tracked for the prod kernel fragment.",
     "CONFIG_MAGIC_SYSRQ": "Fixable: unset in prod; dev tier keeps SysRq. Accepted at baseline creation 2026-10-05; tracked for the prod kernel fragment.",
     "CONFIG_MAGIC_SYSRQ_SERIAL": "Fixable: unset in prod; dev tier keeps SysRq. Accepted at baseline creation 2026-10-05; tracked for the prod kernel fragment.",
