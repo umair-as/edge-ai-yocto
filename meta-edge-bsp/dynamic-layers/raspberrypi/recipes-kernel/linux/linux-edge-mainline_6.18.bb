@@ -133,7 +133,8 @@ DEPENDS += "u-boot-tools-native"
 UBOOT_FDT_ADD_PUBKEY ?= "${STAGING_BINDIR_NATIVE}/fdt_add_pubkey"
 
 do_deploy[depends] += "${@'kernel-signing-keys-native:do_compile' if d.getVar('FIT_GENERATE_KEYS') == '1' else ''}"
-do_deploy[file-checksums] += "${@'${UBOOT_SIGN_KEYDIR}/${UBOOT_SIGN_KEYNAME}.crt:True' if d.getVar('UBOOT_SIGN_ENABLE') == '1' else ''}"
+inherit edge-fit-checksums
+do_deploy[file-checksums] += "${@edge_fit_checksum(d, '.crt') if d.getVar('UBOOT_SIGN_ENABLE') == '1' else ''}"
 
 do_deploy:append() {
     if [ "${UBOOT_SIGN_ENABLE}" != "1" ]; then

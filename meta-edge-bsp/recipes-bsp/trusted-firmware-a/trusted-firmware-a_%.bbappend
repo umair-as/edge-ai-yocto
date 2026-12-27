@@ -43,11 +43,6 @@ TFA_SPD:smarc-rzv2l = "${@oe.utils.conditional('ENABLE_SPD_OPTEE', '1', 'opteed'
 DEPENDS:append      = " ${@oe.utils.conditional('ENABLE_SPD_OPTEE', '1', ' optee-os',    '', d)}"
 EXTRA_OEMAKE:append:smarc-rzv2l = " ${@oe.utils.conditional('ENABLE_SPD_OPTEE', '1', 'BL32=${RECIPE_SYSROOT}/boot/tee-${MACHINE}.bin', '', d)}"
 
-# meta-arm's TF-A consumes BL33 from ${DEPLOY_DIR_IMAGE}/u-boot.bin without
-# declaring a file-checksum dep — partial task flows can leave the FIP
-# carrying a stale BL33.
-do_compile[file-checksums] += "${DEPLOY_DIR_IMAGE}/u-boot.bin:True"
-
 # bp_esd + fip_pmic deploy is owned by meta-renesas's firmware-pack.bb.
 
 # PMIC variant bridge. meta-renesas's _2.10.bb installs bl2/bl31/fip _pmic

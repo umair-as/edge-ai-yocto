@@ -172,4 +172,5 @@ python do_image_verity_fit() {
 addtask image_verity_fit after do_image_verity before do_image_wic do_image_complete
 
 do_image_verity_fit[cleandirs] = "${WORKDIR}/verity-fit"
-do_image_verity_fit[file-checksums] += "${UBOOT_SIGN_KEYDIR}/${UBOOT_SIGN_KEYNAME}.key:True ${UBOOT_SIGN_KEYDIR}/${UBOOT_SIGN_KEYNAME}.crt:True"
+inherit edge-fit-checksums
+do_image_verity_fit[file-checksums] += "${@edge_fit_checksum(d, '.key')} ${@edge_fit_checksum(d, '.crt')}"
