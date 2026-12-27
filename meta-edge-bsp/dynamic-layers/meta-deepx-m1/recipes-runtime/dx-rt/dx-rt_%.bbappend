@@ -13,6 +13,6 @@ do_install:append() {
 FILES:${PN}-cli:remove = "${sysconfdir}/init.d/dxrt-init"
 
 # The pip build-isolation fix is a kas patch on the layer
-# (kas/patches/meta-deepx-m1/0002-dx-rt-no-build-isolation.patch): the flag
+# (kas/patches/meta-deepx-m1/0003-dx-rt-no-build-isolation.patch): the flag
 # has to go inside upstream's pip invocation. PIP_NO_BUILD_ISOLATION in the
 # task environment does not work.

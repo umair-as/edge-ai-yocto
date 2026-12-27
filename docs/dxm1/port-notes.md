@@ -3,27 +3,31 @@
 What it took to compose DEEPX's `meta-deepx-m1` on Yocto 6.0 (wrynose)
 with a mainline 6.18 kernel, and the kernel facts the card depends on.
 
-## Vendor layer: one branch, two patches
+## Vendor layer: one branch, four patches
 
-`meta-deepx-m1` is pinned at commit `189b5924` on its `walnascar` (Yocto
-5.2) branch: one release away from wrynose, one `dx-driver` version, the
-newest driver SRCREV. Neither upstream branch is wrynose-compatible on its
-own, so kas applies two patches from `kas/patches/meta-deepx-m1/` at
+`meta-deepx-m1` is pinned at commit `c06e5dea` on its `scarthgap` branch,
+where the vendor updates its recipes (`dx-driver` 2.7.1, `dx-rt` 3.5.1).
+Neither upstream branch is wrynose-compatible on its
+own, so kas applies four patches from `kas/patches/meta-deepx-m1/` at
 checkout:
 
 - `0001-layer.conf-declare-wrynose-compatibility.patch` —
   `LAYERSERIES_COMPAT` cannot be amended from `local.conf` (bitbake reads
   it right after parsing each `layer.conf` and deletes the variable), so
   the layer itself is patched.
-- `0002-dx-rt-no-build-isolation.patch` — `dx-rt`'s `do_install` runs pip
+- `0002-recipes-use-UNPACKDIR.patch` — local files and archives are in
+  `UNPACKDIR`; the vendor's task functions read them from `WORKDIR`.
+- `0003-dx-rt-no-build-isolation.patch` — `dx-rt`'s `do_install` runs pip
   with build isolation, which fetches setuptools from PyPI; bitbake gives
   `do_install` no network. The fix is inside upstream's pip invocation,
   which a bbappend cannot reach.
+- `0004-dx-rt-add-Upstream-Status-to-the-Python-build-patch.patch` — oe-core
+  refuses a patch without the tag.
 
 Project-side bbappends (`meta-edge-bsp/dynamic-layers/meta-deepx-m1/`,
 parsed only when the layer is composed):
 
-- `dx-driver_%.bbappend`: pins `SRCREV`, points `S` at the `modules`
+- `dx-driver_%.bbappend`: points `S` at the `modules`
   subtree (wrynose `UNPACKDIR` layout), builds with `CONFIG_RPI_BUILD=1` on
   `raspberrypi5` and fails the build if the resulting `dx_dma.ko` lacks the
   single-MSI string, drops the vendor's world-writable `99-dx-dma.rules`,
@@ -64,6 +68,9 @@ at load. With `LOCALVERSION_AUTO` off the kernel release is the plain
 pinned version rather than a git describe of the patched tree.
 
 ## Versions validated on hardware (2026-09-15)
+
+The tree now builds `dx-driver` 2.7.1 and `dx-rt` 3.5.1, which need card
+firmware 2.7.6 or newer; they are not yet validated on an EDGE AI OS image.
 
 | component | version |
 |---|---|

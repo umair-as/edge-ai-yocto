@@ -16,10 +16,12 @@ shape mirrors the DRP-AI integration (`docs/drp-ai/integration-notes.md`).
   `RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6` and the usual
   namespace/personality restrictions; `ConditionPathExistsGlob=/dev/dxrt*`
   so a board without the card has no failed unit. It replaces the vendor's
-  SysV `dxrt-init`. `Wants=systemd-udev-settle.service` alongside the
-  matching `After=` — the `After=` alone does not pull that unit into the
-  boot transaction, and a lost race against udev is a condition skip, not
-  a failure, so `Restart=on-failure` would never recover it.
+  SysV `dxrt-init`. The `dev-dxrt0.device` unit starts it whenever the node
+  appears, so a late probe cannot lose a race against boot.
+- `dx_dma` charges a client's pinned tensor buffers against
+  `RLIMIT_MEMLOCK` unless it has `CAP_IPC_LOCK`. The 8 MiB default is below
+  one YOLOv5s client (15 MiB), so `dxrtd`, `user@608` and the Quadlet set
+  256 MiB. The driver logs `RLIMIT_MEMLOCK exceeded` when a client hits it.
 - `RuntimeDirectory=dxrt` plus `Environment=DXRT_DYNAMIC_IPC_ENDPOINT=/run/dxrt/ipc.sock`
   fix the daemon's IPC socket at a bind-mountable path. libdxrt's default
   lookup — an abstract `@dxrt_dynamic_ipc.sock` in the host's network
@@ -46,8 +48,9 @@ starts can receive `/dev/dxrt0` with `keep-groups`. The Quadlet
             Volume=/run/dxrt:/run/dxrt  Volume=/data/dxm1:/dxm1:ro
             WorkingDir=/tmp
             Environment=DXRT_DYNAMIC_IPC_ENDPOINT=/run/dxrt/ipc.sock
+            Ulimit=memlock=268435456:268435456
             Exec=/dxm1/bin/run_model -m /dxm1/model/model.dxnn -b
-[Service]   Type=oneshot  Restart=on-failure  RestartSec=5s
+[Service]   Type=oneshot  LimitMEMLOCK=256M  Restart=on-failure  RestartSec=5s
             ExecStartPre=/usr/bin/timeout 60 /bin/sh -c 'until [ -S /run/dxrt/ipc.sock ]; do sleep 1; done'
 ```
 
@@ -68,7 +71,8 @@ running`, error 264, in a private network + PID namespace) into a working
 rootless client.
 
 Payload contract: `/data/dxm1/bin/run_model`, `/data/dxm1/lib/` (runtime
-libraries, `LD_LIBRARY_PATH`), `/data/dxm1/model/model.dxnn`. The payload
+libraries, `LD_LIBRARY_PATH`), `/data/dxm1/model/model.dxnn`. `run_model` and
+the libraries must be the `dx-rt` version of the image. The payload
 lives on `/data`, off the A/B rootfs, so a model update is not an OS
 update. The image stages no payload itself; without one the Quadlet's
 condition is unmet and the unit is skipped, not failed.
@@ -81,7 +85,7 @@ DRP-AI Quadlet does on RZ/V2L.
 
 ## Proprietary content
 
-Every DEEPX package is `LICENSE = "Proprietary"` under a customer licence.
+`dx-rt` is `LICENSE = "Proprietary"` under a customer licence.
 The recipes and the kas composition are publishable; an image or bundle
 built from them is not. `EDGE_ACCEL_PROPRIETARY = "1"` makes
 `edge-image.bbclass` write a `.NOT-REDISTRIBUTABLE` marker beside every

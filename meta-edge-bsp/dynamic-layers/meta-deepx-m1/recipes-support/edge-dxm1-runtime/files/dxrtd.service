@@ -5,16 +5,10 @@ Description=DEEPX DXRT daemon (DX-M1 accelerator)
 Documentation=https://github.com/DEEPX-AI/dx_rt
 # /dev/dxrt* exists once dxrt_driver is loaded; dx_dma is autoloaded by udev
 # from its PCI modalias when the endpoint enumerates and its softdep pulls
-# dxrt_driver behind it. The path condition covers a board with no card
-# fitted: the unit does not start rather than crash-looping.
-#
-# After= alone does not pull systemd-udev-settle.service into the boot
-# transaction -- nothing else on this image wants it either, so without an
-# explicit Wants= the ordering can be vacuous and the condition below can
-# race udev. A lost race is not a failure (ConditionPathExistsGlob skips
-# rather than fails), so Restart=on-failure would never recover it.
-Wants=systemd-udev-settle.service
-After=systemd-modules-load.service systemd-udev-settle.service
+# dxrt_driver behind it. The device unit (71-edge-dxm1.rules tags the node)
+# starts this one whenever the node appears, so a late probe cannot lose a race
+# against boot, and a board with no card fitted waits for nothing.
+After=dev-dxrt0.device
 ConditionPathExistsGlob=/dev/dxrt*
 
 [Service]
@@ -25,6 +19,9 @@ RestartSec=2s
 User=dxrt
 Group=dxrt
 StateDirectory=dxrt
+# dx_dma charges a client's pinned tensor buffers against this limit; the
+# 8 MiB default is below one YOLOv5s client (15 MiB).
+LimitMEMLOCK=256M
 # libdxrt's default dynamic-IPC lookup (@dxrt_dynamic_ipc.sock in the host
 # network namespace, then /tmp/dxrt_dynamic_ipc.sock — unreachable behind
 # PrivateTmp=yes) has no path a rootless Podman Quadlet in a private netns
@@ -51,4 +48,4 @@ SystemCallArchitectures=native
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=dev-dxrt0.device
