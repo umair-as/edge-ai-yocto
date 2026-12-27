@@ -38,7 +38,6 @@ SRC_URI:append:smarc-rzv2l = " \
     file://cfg/surface-trim.cfg \
     file://patches/0001-arm64-dts-rzg2l-smarc-som-add-mmc-aliases.patch \
     file://patches/0001-arm64-dts-rzv2l-smarc-include-ov5645-csi-camera-inline.patch \
-    file://patches/0002-arm64-dts-rzg2l-smarc-add-watchdog-channel-id-bindings.patch \
     file://patches/0003-arm64-dts-rzg2l-smarc-som-add-local-mac-address-placeholders.patch \
     file://patches/0005-arm64-dts-rzg2l-smarc-som-add-ramoops-reserved-memory.patch \
     file://patches/0006-arm64-dts-rzv2l-smarc-add-drpai-udmabuf-reserved-memory.patch \
