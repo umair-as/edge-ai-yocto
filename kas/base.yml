@@ -42,6 +42,26 @@ repos:
     commit: 005751ae88bc419529d88956863050e51c0d4336
     layers:
       meta:
+    # 0001-0004 backport signed module splitting and re-signing (YOCTO #12927)
+    # from master until wrynose carries the series. 0005 collects DWARF source
+    # paths for SPDX with debug-without-src. package.py feeds do_package of
+    # every recipe, so builds sharing an SSTATE_DIR need the same set.
+    patches:
+      0001-kernel-resign-after-strip:
+        repo: edge-ai-yocto
+        path: kas/patches/openembedded-core/0001-kernel-re-sign-kernel-modules-after-package-strippin.patch
+      0002-package-remove-signed-module-skip:
+        repo: edge-ai-yocto
+        path: kas/patches/openembedded-core/0002-package.py-remove-stripping-and-splitting-skip-for-s.patch
+      0003-kernel-module-split-remove-get-ext-mod:
+        repo: edge-ai-yocto
+        path: kas/patches/openembedded-core/0003-kernel-module-split-Remove-get_ext_mod.patch
+      0004-kernel-module-split-skip-compressed:
+        repo: edge-ai-yocto
+        path: kas/patches/openembedded-core/0004-kernel-module-split-don-t-re-sign-compressed-kernel-.patch
+      0005-package-collect-compiled-sources:
+        repo: edge-ai-yocto
+        path: kas/patches/openembedded-core/0005-package-collect-compiled-sources-with-debug-without-src.patch
 
   bitbake:
     url: https://git.openembedded.org/bitbake
