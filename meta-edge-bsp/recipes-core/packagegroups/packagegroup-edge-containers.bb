@@ -1,7 +1,6 @@
-SUMMARY     = "podman + skopeo + native overlay + netavark networking + rootless"
-DESCRIPTION = "OCI container userspace: podman engine, skopeo image tooling, \
-native overlay graph driver, netavark + aardvark-dns networking, pasta + \
-slirp4netns for rootless container networking, and edge runtime config."
+SUMMARY     = "podman + native overlay + netavark networking + rootless"
+DESCRIPTION = "Podman with native overlay, netavark, aardvark-dns and pasta \
+for rootless networking. The dev profile also includes skopeo and slirp4netns."
 HOMEPAGE    = "https://github.com/umair-as/edge-ai-yocto"
 SECTION     = "console/utils"
 LICENSE     = "MIT"
@@ -30,3 +29,5 @@ RDEPENDS:${PN} = " \
     edge-containers-config \
     edge-ctr-user \
 "
+
+RDEPENDS:${PN}:remove:prod = "slirp4netns skopeo"

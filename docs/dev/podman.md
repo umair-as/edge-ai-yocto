@@ -29,7 +29,8 @@ session:
 
 ## Stack components
 
-The on-board stack is:
+The prod profile uses pasta for rootless networking. The dev profile also
+selects slirp4netns and Skopeo.
 
 | Component        | Role                                     | Package                   |
 | ---              | ---                                      | ---                       |
@@ -39,8 +40,8 @@ The on-board stack is:
 | `netavark`       | networking backend (since podman 4.x)    | `netavark`                |
 | `aardvark-dns`   | DNS server bound per user-defined net    | `aardvark-dns`            |
 | `pasta`          | rootless network namespace plumbing      | `passt` (provides pasta)  |
-| `slirp4netns`    | older rootless netns fallback            | `slirp4netns`             |
-| `skopeo`         | image-only ops (copy, inspect, sign)     | `skopeo`                  |
+| `slirp4netns`    | older rootless netns fallback (dev)      | `slirp4netns`             |
+| `skopeo`         | image copy, inspection and signing (dev) | `skopeo`                  |
 | `catatonit`      | tiny PID-1 init for containers           | `catatonit`               |
 
 The set ships via `packagegroup-edge-containers`, installed
@@ -51,7 +52,7 @@ no toggle.
 
 | Mode      | Who runs it       | Networking                           | Storage root                                  | When to use                                  |
 | ---       | ---               | ---                                  | ---                                            | ---                                          |
-| Rootless  | `devel` (uid 1000)| pasta (default) / slirp4netns / host  | `~/.local/share/containers`                    | All interactive / dev / app workloads        |
+| Rootless  | `devel` (uid 1000)| pasta (default) / slirp4netns (dev) / host  | `~/.local/share/containers`                    | All interactive / dev / app workloads        |
 | Rootful   | `root`            | netavark bridge / host                | `/var/lib/containers`                          | Boot-time services that need privileged caps |
 
 **Lean rootless first.** Rootful exists for the case where a
@@ -154,8 +155,7 @@ Pick by what the workload needs, not by what's convenient:
 | User-defined       | `podman network create my-net`, then `--network my-net` | App needs an isolated subnet + per-net DNS | netavark + aardvark-dns; pasta-backed on rootless |
 | `slirp4netns`      | `podman run --network slirp4netns`        | Fallback on images that ship slirp4netns but not pasta | Per-container netns; lacks aardvark-dns binding |
 
-The default rootless mode is pasta; `--network slirp4netns` is the
-fallback on an image that lacks it.
+The default rootless mode is pasta. Dev images also support `--network slirp4netns`.
 
 ## Inter-container DNS via aardvark-dns
 
@@ -254,7 +254,7 @@ the bring-up surface without `sudo`.
   on every podman call, `XDG_RUNTIME_DIR` unset.
 - **Pasta is the default rootless netns.** Shipped via `passt`
   (`/usr/bin/pasta`); `podman info` reports it as the rootless network.
-  Older fallback if ever needed: `podman run --network slirp4netns ...`.
+  On dev you can also use `podman run --network slirp4netns ...`.
 - **`user.max_user_namespaces`.** Rootless containers depend on this
   kernel sysctl. The image ships it at 28633 via
   `meta-edge-bsp/recipes-support/edge-sysctl-hardening/`. If you see

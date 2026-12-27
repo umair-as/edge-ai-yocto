@@ -13,6 +13,15 @@ WKS_SEARCH_PATH = "${THISDIR}/files/wic"
 # through RAUC's D-Bus service, which needs no sudo.
 IMAGE_INSTALL:append = " edge-sudoers-power"
 
+# Keep the server and compositor features without outbound SSH, legacy
+# scp, Weston demos or Wayland diagnostics. SFTP comes from edge-security.
+FEATURE_PACKAGES_ssh-server-openssh = "openssh-sshd"
+FEATURE_PACKAGES_weston = "weston weston-init"
+
+# Podman recommends its legacy network helper. util-linux recommends
+# both login reporting tools, which bring in lastlog2 and SQLite.
+BAD_RECOMMENDATIONS:append = " slirp4netns util-linux-lastlog2 util-linux-lslogins"
+
 # Bootchain updaters, named by the board (EDGE_MACHINE_BOOTLOADER_UPDATE_INSTALL).
 # Off by default: single-copy bootchain storage. BOOTLOADER_UPDATE=1.
 EDGE_ENABLE_BOOTLOADER_UPDATE ?= "0"

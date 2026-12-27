@@ -10,6 +10,9 @@ inherit edge-ab-image
 
 WKS_SEARCH_PATH = "${THISDIR}/files/wic"
 
+# Keep the interactive SSH server and client, without the legacy scp binary.
+FEATURE_PACKAGES_ssh-server-openssh = "openssh-sshd openssh-ssh openssh-sftp-server"
+
 # Dev tier. EDGE_PROFILE is resolved at distro-parse from the environment
 # (make dev exports it); setting it here would be too late to steer the
 # distro's `require edge-profile-${EDGE_PROFILE}.inc`. Read it and self-skip
