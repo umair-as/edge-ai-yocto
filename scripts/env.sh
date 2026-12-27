@@ -23,7 +23,11 @@ if [ -f "${_EDGE_REPO_ROOT}/.git" ]; then
 else
     export KAS_WORK_DIR="${KAS_WORK_DIR:-${_EDGE_REPO_ROOT}/.kas}"
 fi
-export KAS_REPO_REF_DIR="${KAS_REPO_REF_DIR:-/mnt/yocto-nvme/layers-wrynose}"
+# Optional cache: empty on a host without it, and kas then clones in full.
+if [ -z "${KAS_REPO_REF_DIR:-}" ] && [ -d /mnt/yocto-nvme/layers-wrynose ]; then
+    KAS_REPO_REF_DIR=/mnt/yocto-nvme/layers-wrynose
+fi
+export KAS_REPO_REF_DIR="${KAS_REPO_REF_DIR:-}"
 # build/<BOARD>/, as the Makefile resolves it. Always derived from BOARD: an
 # inherited KAS_BUILD_DIR (direnv, a shell used for another board) would run
 # this board's kas config in the other board's tree.
