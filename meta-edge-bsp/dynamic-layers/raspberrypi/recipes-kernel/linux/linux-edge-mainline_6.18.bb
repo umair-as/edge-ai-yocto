@@ -20,16 +20,16 @@ RECIPE_NO_UPDATE_REASON = "Pinned to a linux-6.18.y tag; bump SRCREV_machine and
 
 COMPATIBLE_MACHINE = "^raspberrypi5$"
 
-LINUX_VERSION = "6.18.65"
+LINUX_VERSION = "6.18.70"
 LINUX_VERSION_EXTENSION = ""
 PV = "${LINUX_VERSION}+git"
 
 KBRANCH = "linux-6.18.y"
 KMETA = "kernel-meta"
-# v6.18.65
-SRCREV_machine = "4700e3adf3b24b39dd4929e9c6d62811ba3ccea8"
+# v6.18.70
+SRCREV_machine = "faea3d7bf80f735e5d82e7aff9702cf9001fdb07"
 # yocto-kernel-cache yocto-6.18.
-SRCREV_meta = "03eefba5e2b51af531fee31cf9705613a45d3688"
+SRCREV_meta = "a14d65380334342cbf01ce4760fbad03569a85a3"
 SRCREV_FORMAT = "machine_meta"
 
 # meta-virtualization's linux-%.bbappend would merge its kernel-cache container
