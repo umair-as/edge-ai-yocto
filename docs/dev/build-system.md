@@ -28,8 +28,8 @@ Make and `scripts/env.sh` pin this path to that checkout even if the caller
 has inherited a different layer directory. `KAS_REPO_REF_DIR` points at a
 host-local git-alternates cache scoped per release line
 (`/mnt/yocto-nvme/layers-wrynose`); kas copies objects from it instead of
-fetching, and falls back to full clones when it is absent. Pins are enforced
-either way. See ADR-0002.
+fetching. The default applies only where that directory exists; without it kas
+makes full clones. Pins are enforced either way. See ADR-0002.
 
 ## Build directories
 

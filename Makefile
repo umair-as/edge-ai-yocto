@@ -6,7 +6,7 @@ KAS ?= kas
 
 # Layer clones live in .kas/; KAS_REPO_REF_DIR is a git-alternates cache that
 # only speeds the fetch (absent = full clones). See docs/dev/build-system.md.
-KAS_REPO_REF_DIR ?= /mnt/yocto-nvme/layers-wrynose
+KAS_REPO_REF_DIR ?= $(wildcard /mnt/yocto-nvme/layers-wrynose)
 KAS_WORK_DIR     ?= $(CURDIR)/.kas
 # A linked checkout must not update another checkout's layers.
 ifeq ($(shell test -f .git && echo yes),yes)
