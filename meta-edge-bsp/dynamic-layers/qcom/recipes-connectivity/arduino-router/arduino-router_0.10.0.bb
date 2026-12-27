@@ -10,6 +10,7 @@ LIC_FILES_CHKSUM = "file://src/${GO_IMPORT}/LICENSE.txt;md5=1ebbd3e34237af26da5d
 SRC_URI = " \
     git://${GO_IMPORT};protocol=https;nobranch=1;destsuffix=${GO_SRCURI_DESTSUFFIX} \
     file://10-ventuno-q.conf \
+    file://20-sandbox.conf \
     file://99-arduino-stm-tty.rules \
 "
 # v0.10.0
@@ -39,6 +40,8 @@ do_install:append() {
         ${D}${systemd_system_unitdir}/arduino-router.service
     install -Dm 0644 ${UNPACKDIR}/10-ventuno-q.conf \
         ${D}${systemd_system_unitdir}/arduino-router.service.d/10-ventuno-q.conf
+    install -m 0644 ${UNPACKDIR}/20-sandbox.conf \
+        ${D}${systemd_system_unitdir}/arduino-router.service.d/20-sandbox.conf
     install -Dm 0644 ${UNPACKDIR}/99-arduino-stm-tty.rules \
         ${D}${nonarch_base_libdir}/udev/rules.d/99-arduino-stm-tty.rules
 
