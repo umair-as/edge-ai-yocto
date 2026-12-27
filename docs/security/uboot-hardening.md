@@ -294,8 +294,8 @@ EXTRA_KERNEL_ARGS=security=selinux hash_pointers=always \
 | `kfence.sample_interval=100` | KFENCE sampler frequency. Pairs with `CONFIG_KFENCE_SAMPLE_INTERVAL=100`. |
 | `proc_mem.force_override=never` | Block the legacy cross-uid `/proc/PID/mem` write force-override path. |
 
-`lockdown=` is **intentionally absent** — see the Kernel lockdown
-deferral below for the module-signing dependency that gates activation.
+`lockdown=` is **intentionally absent** from this legacy path. Verity slots of
+prod images carry `lockdown=integrity` in the slot command line, see below.
 
 Changing `EXTRA_KERNEL_ARGS` does not alter a verity-ready slot. Recovery that
 changes signed boot policy requires a newly signed FIT or an explicit alternate
@@ -334,7 +334,7 @@ is redefined" event (`oldconfig` then restored the default, so the
 result was correct by accident). The fragment comment now omits the
 `CONFIG_` prefix to avoid this.
 
-### Kernel lockdown — module-signing-gated, `FORCE_NONE` declared as interim
+### Kernel lockdown — integrity mode on prod, `FORCE_NONE` in Kconfig
 
 The Lockdown LSM ([LWN: "The kernel lockdown patch set",
 Howells 2019](https://lwn.net/Articles/796866/)) implements a per-reason
@@ -347,7 +347,7 @@ require the kernel to be at or below `LOCKDOWN_CONFIDENTIALITY_MAX`.
 `lockdown=integrity` and `lockdown=confidentiality` block loading of any
 unsigned kernel module. There is no lockdown level that activates the LSM and
 also permits unsigned modules. The current build enforces module signatures;
-lockdown activation still needs a separate runtime regression pass.
+prod images activate `lockdown=integrity`, and the runtime regression pass is open.
 
 The bench observation on the earlier Wave 3 build (which shipped
 `CONFIG_LOCK_DOWN_KERNEL_FORCE_CONFIDENTIALITY=y` in the kernel cfg
@@ -402,21 +402,20 @@ Two questions need separate answers. Wave 3 answered them as one:
 | `CONFIG_MODULE_SIG_ALL` | `=y` (pre-existing) | In-tree modules signed at kernel build |
 | `CONFIG_MODULE_SIG_FORCE` | `=y` | Unsigned modules are rejected independently of lockdown |
 | `CONFIG_MODULE_SIG_KEY` | `"certs/edge-module-signing.pem"` | Persistent key from `scripts/kernel-module-key-init.sh`; every kernel and module build signs with it |
-| `EXTRA_KERNEL_ARGS` | no `lockdown=` token | LSM stays dormant; modules load |
+| `EDGE_VERITY_KERNEL_ARGS` | `lockdown=integrity` on prod, absent on dev | Integrity mode on prod; dormant on dev |
 
 The four hand-installed Renesas modules are now signed by their bbappends. The
-Lockdown LSM remains built but inactive. KHC scores the
-absent `lockdown=` cmdline as `FAIL: lockdown != confidentiality`.
-That FAIL is **a declared interim**, accepted in the board's KSPP baseline
-(`kernel-config/README.md`); the remaining step is `lockdown=integrity` on
-the signed cmdline (step 2 below). It is not the target posture.
+Lockdown LSM is active in integrity mode on prod and inactive on dev. KHC asks
+for confidentiality mode and reports a FAIL, accepted in the board's KSPP
+baseline (`kernel-config/README.md`). On the VENTUNO Q the command line can be
+overridden, see [ADR-0016](../adr/0016-ventuno-q-uefi-uki-boot-chain.md).
 
 #### Target posture
 
 | Step | Action | Where |
 |---|---|---|
 | 1 | Completed: sign mmngr / mmngrbuf / vspm / vspm_if with the kernel signing key. | module recipe bbappends |
-| 2 | Add `lockdown=integrity` to `EDGE_VERITY_KERNEL_ARGS` after an on-target regression pass. | `edge-verity-image.bbclass` |
+| 2 | Done for prod: `lockdown=integrity` in `EDGE_VERITY_KERNEL_ARGS`. Open: the on-target regression pass per board. | `edge-verity-settings.bbclass` |
 
 The kernel rebuild is needed only for step (3) if taken — steps (1)+(2)
 are recipe + env edits.
