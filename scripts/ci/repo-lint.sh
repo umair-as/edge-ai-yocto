@@ -41,8 +41,7 @@ else ok "clean"; fi
 
 hdr "INVARIANT: no archives or prebuilt objects tracked"
 # Vendor SDK archives and prebuilt libraries are supplied at build time.
-hits=$(git ls-files | grep -E '\.(a|o|so(\.[0-9]+)*|ko|elf|zip|7z|rpm|deb|ipk|whl|tar|tgz|tar\.(gz|xz|bz2|zst))$')
-if [ -n "$hits" ]; then echo "$hits" | sed 's/^/    /'; bad "archive or prebuilt object tracked"; else ok "none"; fi
+if git ls-files -z | xargs -0 scripts/hooks/forbid-archives.sh; then ok "none"; else bad "archive or prebuilt object tracked"; fi
 
 hdr "INVARIANT: relative links in docs/ resolve"
 broken=0
