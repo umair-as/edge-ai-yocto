@@ -65,7 +65,8 @@ Documents here:
 | Sysctl drops | CIS L1 — dmesg/kptr restrict, unpriv BPF off (userns left enabled for rootless containers), ptrace_scope=1, protected_{symlinks,hardlinks,fifos,regular}, rp_filter, no ICMP redirects, no source route, no IP forward, SYN-cookies on, log_martians | `meta-edge-bsp/recipes-core/edge-sysctl-hardening/files/70-edge-hardening.conf` |
 | Auditd ruleset | identity (passwd/group/shadow/sudoers), logins (wtmp/btmp/utmp/lastlog), sshd policy, kernel modules, time changes, network policy files, RAUC slot state, locked with `-e 2` | `meta-edge-bsp/recipes-security/edge-audit/files/10-edge.rules` |
 | journald | persistent storage, bounded size (200M / 50M segments / 10 files), Forward{Syslog,KMsg,Wall}=no, rate-limited; integrity via `journalctl --verify` hash chain (FSS deprecated upstream) | `meta-edge-bsp/recipes-core/edge-journald-hardening/` |
-| Sudo | `%wheel ALL=(ALL:ALL) ALL` (password required) | `edge-sudoers` |
+| Sudo | Base: `%wheel ALL=(ALL:ALL) ALL`, password required. Dev: no password. Prod: as base, reboot and power-off without it | `edge-sudoers` |
+| Host firewall | nftables on every image, inbound default drop; SSH, ICMP, DHCPv6 replies and container DNS accepted. Not loaded on an NFS root | `edge-firewall` |
 | SBOM + CVE | SPDX 3.0.1 + sbom-cve-check + pinned NVD/CVEList SHAs (always-on in `edge-ai.conf`) | `meta-edge-distro/conf/distro/edge-ai.conf` |
 
 ## What's infrastructure-ready, enforcement deferred

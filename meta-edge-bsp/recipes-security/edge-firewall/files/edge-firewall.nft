@@ -1,0 +1,31 @@
+# Inbound policy of every image: drop, except the rules below.
+#
+# Only this table is replaced, in one transaction; netavark's table stays.
+# There is no forward chain: netavark owns forwarding for container bridges.
+# A container port published on the host is forwarded, not input, so it is
+# reachable from the network without a rule here.
+
+table inet edge_filter
+delete table inet edge_filter
+
+table inet edge_filter {
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        iifname "lo" accept
+        ct state established,related accept
+        ct state invalid drop
+
+        # Ping, path MTU and IPv6 neighbour discovery.
+        meta l4proto { icmp, ipv6-icmp } accept
+
+        # DHCPv6 replies answer a multicast request, so conntrack does not
+        # match them to it.
+        ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept
+
+        # aardvark-dns, the resolver for containers on a root podman bridge.
+        iifname "podman*" meta l4proto { tcp, udp } th dport 53 accept
+
+        tcp dport 22 accept
+    }
+}
