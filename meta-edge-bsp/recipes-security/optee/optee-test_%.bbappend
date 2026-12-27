@@ -9,3 +9,9 @@
 # v4.9.0; optee-os here is on the Renesas 4.8.0/rz fork. Same client-side
 # ABI stability argument as optee-client (see optee-client_%.bbappend).
 COMPATIBLE_MACHINE:smarc-rzv2l = "smarc-rzv2l"
+
+require optee-ta-signing.inc
+
+# xtest's "Test subkey verification" case fails by design: its subkeys chain to
+# the default TA key, and their private halves are published in optee_test.
+# Signing them with EDGE_OPTEE_TA_SIGN_KEY would make the core trust them.

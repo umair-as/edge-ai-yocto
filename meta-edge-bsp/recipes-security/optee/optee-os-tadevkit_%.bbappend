@@ -1,9 +1,9 @@
 # meta-arm's optee-os-tadevkit_4.9.0.bb does `require optee-os_${PV}.bb`,
 # but bbappends match by recipe name, so optee-os_%.bbappend does not reach
-# tadevkit. Without the same source and flags, the TA dev kit headers and
-# signing key would be built against mainline OP-TEE 4.9.0 while BL32 runs
-# Renesas 4.8.0/rz — TA-side ABI mismatches (struct layouts, plat-rz
-# syscall numbering, signing-key drift).
+# tadevkit. Without the same source and flags, the TA dev kit headers
+# would be built against mainline OP-TEE 4.9.0 while BL32 runs Renesas
+# 4.8.0/rz — TA-side ABI mismatches (struct layouts, plat-rz syscall
+# numbering).
 #
 # Source pin and platform flags must match optee-os_%.bbappend.
 
@@ -33,3 +33,5 @@ EXTRA_OEMAKE:append:smarc-rzv2l = " \
     CFG_CRYPTO_WITH_CE=n \
     CRYPTOGRAPHY_OPENSSL_NO_LEGACY=1 \
 "
+
+require optee-ta-trust.inc

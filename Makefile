@@ -110,6 +110,11 @@ define require_module_key
 	@test -f keys/dev/kernel/module-signing.pem || ./scripts/kernel-module-key-init.sh
 endef
 
+# OP-TEE TA signing dev key, generated once; the RZ/V2L BL32 trusts its public half.
+define require_ta_key
+	@test "$(BOARD)" != rzv2l || test -f keys/dev/optee/ta-signing.pub.pem || ./scripts/optee-ta-key-init.sh
+endef
+
 define require_rzv2l
 	@test "$(BOARD)" = rzv2l || { echo "$@: RZ/V2L only (BOARD=rzv2l)"; exit 1; }
 endef
@@ -152,6 +157,7 @@ prod: | $(KAS_DIRS) ## edge-image-prod (prod tier; hardened, no package manageme
 	$(require_module_key)
 	$(layout_guard)
 	$(check_rauc_keys)
+	$(require_ta_key)
 	$(call kas_run,EDGE_PROFILE=prod,bitbake edge-image-prod)
 
 bundle: | $(KAS_DIRS) ## edge-bundle (.raucb) for OTA; builds the image too
@@ -159,6 +165,7 @@ bundle: | $(KAS_DIRS) ## edge-bundle (.raucb) for OTA; builds the image too
 		echo "bundle: IMAGE=dev|prod selects tier and image together; drop EDGE_PROFILE/BUNDLE_IMAGE_NAME"; exit 1; }
 	@case "$(IMAGE)" in dev|prod) ;; *) echo "IMAGE=$(IMAGE): expected dev or prod"; exit 1;; esac
 	$(require_rauc_signer)
+	$(require_ta_key)
 	$(require_module_key)
 	$(layout_guard)
 	$(check_rauc_keys)
@@ -166,6 +173,7 @@ bundle: | $(KAS_DIRS) ## edge-bundle (.raucb) for OTA; builds the image too
 	@find $(KAS_BUILD_DIR)/tmp/deploy/images -name '*.raucb' -printf '    %p\n'
 
 bootchain-bundle: | $(KAS_DIRS) ## RZ/V2L bootloader-only bundle for the eMMC boot-emmc slot (LAYOUT=emmc)
+	$(require_ta_key)
 	$(require_rzv2l)
 	@test "$(LAYOUT_EFF)" = emmc || { echo "bootchain-bundle: needs LAYOUT=emmc (tree is $(LAYOUT_EFF))"; exit 1; }
 	$(require_rauc_signer)
@@ -177,6 +185,7 @@ bootchain-bundle: | $(KAS_DIRS) ## RZ/V2L bootloader-only bundle for the eMMC bo
 
 bootloader-package: | $(KAS_DIRS) ## RZ/V2L host package: BL2/FIP + manifest + updater, out of band
 	$(require_rzv2l)
+	$(require_ta_key)
 	$(layout_guard)
 	$(call kas_run,EDGE_PROFILE=$(EDGE_PROFILE),bitbake rzv2l-bootloader-update -c deploy)
 	@find $(KAS_BUILD_DIR)/tmp/deploy/images -name 'rzv2l-bootloader-*.tar.gz' -printf '    %p\n'
@@ -187,6 +196,7 @@ parse: | $(KAS_DIRS) ## bitbake -p (parse-only check; EDGE_PROFILE=, LAYOUT= app
 preflight: export PREFLIGHT_KAS = $(KAS)
 preflight: ## optional: plan cheap BitBake checks for the changed paths (PREFLIGHT_ARGS=--bitbake runs them)
 	python3 scripts/ci/preflight.py --board $(BOARD) --profile $(EDGE_PROFILE) $(PREFLIGHT_ARGS)
+	$(require_ta_key)
 
 check: ## pre-PR gate: repo invariants, shellcheck, host selftests (no kas; scripts/ci/check.sh)
 	scripts/ci/check.sh
@@ -194,6 +204,7 @@ check: ## pre-PR gate: repo invariants, shellcheck, host selftests (no kas; scri
 KHC_PROFILE ?= prod
 KHC_OUT     ?= $(CURDIR)/build/khc/$(BOARD)-$(KHC_PROFILE).config
 KHC_DIR      = meta-edge-bsp/recipes-kernel/linux/files/khc
+	$(require_ta_key)
 # Checked at parse time so a board without a baseline fails before the export.
 ifneq ($(filter kernel-hardening-check,$(MAKECMDGOALS)),)
   ifeq ($(wildcard $(KHC_DIR)/$(BOARD)-$(KHC_PROFILE).baseline.json),)
