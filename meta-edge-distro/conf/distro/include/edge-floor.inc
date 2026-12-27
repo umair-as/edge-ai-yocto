@@ -207,6 +207,11 @@ EDGE_KEYS_DIR ?= "${@os.path.normpath(d.getVar('EDGE_DISTRO_LAYERDIR') + '/../ke
 EDGE_MODULE_SIG_KEY     ?= "${EDGE_KEYS_DIR}/dev/kernel/module-signing.pem"
 EDGE_MODULE_SIG_KEY_REL  = "certs/edge-module-signing.pem"
 
+# OP-TEE Trusted Application key pair, from scripts/optee-ta-key-init.sh. The
+# public half is built into BL32; the private half only signs TAs.
+EDGE_OPTEE_TA_SIGN_KEY   ?= "${EDGE_KEYS_DIR}/dev/optee/ta-signing.key"
+EDGE_OPTEE_TA_PUBLIC_KEY ?= "${EDGE_KEYS_DIR}/dev/optee/ta-signing.pub.pem"
+
 # Non-negotiable: signed FIT is the boot path. The profile (file-key vs
 # HSM) can change; the fact of signing cannot. mkimage auto-generates
 # the key pair into UBOOT_SIGN_KEYDIR on first build.

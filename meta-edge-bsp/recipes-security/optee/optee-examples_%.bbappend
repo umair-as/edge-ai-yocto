@@ -10,6 +10,7 @@
 #   /usr/lib/optee_armtz/<uuid>.ta      (matching TA per example)
 #   /usr/lib/tee-supplicant/plugins/    (sample supplicant plugins)
 #
-# DEPENDS chain pulls optee-os-tadevkit (TA headers + signing key), which
-# optee-os produces.
+# DEPENDS chain pulls optee-os-tadevkit (TA headers and build rules).
 COMPATIBLE_MACHINE:smarc-rzv2l = "smarc-rzv2l"
+
+require optee-ta-signing.inc

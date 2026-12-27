@@ -18,6 +18,7 @@ SRC_URI:append:smarc-rzv2l = " \
     file://0001-plat-rz-hw_rng_tsip-cast-memcpy-dst-back-to-void.patch \
     file://0002-plat-rz-g2l-relax-int-conversion-errors-for-gcc-14-.patch \
     file://cve/CVE-2026-71968.patch \
+    file://check-ta-key.py \
 "
 
 # CFG_RPMB_FS=n: no RPMB key provisioning wired. CFG_CRYPTO_WITH_CE=n:
@@ -30,6 +31,15 @@ EXTRA_OEMAKE:append:smarc-rzv2l = " \
     CFG_CRYPTO_WITH_CE=n \
     CRYPTOGRAPHY_OPENSSL_NO_LEGACY=1 \
 "
+
+require optee-ta-trust.inc
+
+do_compile:append:smarc-rzv2l() {
+    core=${B}/core/tee-raw.bin
+    [ -e "$core" ] || core=${B}/core/tee.bin
+    python3 ${UNPACKDIR}/check-ta-key.py "$core" "${EDGE_OPTEE_TA_PUBLIC_KEY}" \
+        ${S}/keys/default_ta.pem || bbfatal "TA trust key check failed"
+}
 
 # Wires Secure IP HW RNG into OP-TEE; CFG_HWRNG_PTA exposes it to
 # U-Boot's optee_rng for /chosen/kaslr-seed at boot.
@@ -57,6 +67,12 @@ core/arch/arm/plat-rz/conf.mk in the workspace source tree. Documented \
 fallback if unrecoverable: flip ENABLE_SPD_OPTEE=0 in the TF-A bbappend \
 (BL2 -> BL31 -> U-Boot -> Linux without BL32)."
     fi
+}
+
+# The TAs built inside optee-os carry the default key's signature, which this
+# core refuses. No image installs them (${PN}-ta).
+do_install:append:smarc-rzv2l() {
+    rm -r ${D}${nonarch_base_libdir}/optee_armtz
 }
 
 SYSROOT_DIRS:append:smarc-rzv2l = " /boot"
