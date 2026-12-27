@@ -18,13 +18,15 @@ PACKAGES = " \
 "
 
 # Baseline: the client library and tee-supplicant, without which the secure
-# world is unreachable from Linux. Everything else about this packagegroup is
-# selectable, so nothing lands in an image that did not ask for it.
+# world is unreachable from Linux.
 RDEPENDS:${PN} = "optee-client"
 
-# Demo TAs, loadable from optee_armtz and signed with the devkit's default key.
+# Device signer TA and its client.
+RDEPENDS:${PN} += "ta-rzv2l-rs"
+
+# Demo TAs, loadable from optee_armtz.
 # Off by default: no workload calls them, and every TA in the image is secure-world
 # attack surface and a CVE-tracking obligation.
 RDEPENDS:${PN} += "${@bb.utils.contains('EDGE_ENABLE_OPTEE_EXAMPLES','1',' optee-examples','',d)}"
 
-RDEPENDS:${PN}-test = "optee-test"
+RDEPENDS:${PN}-test = "optee-test ta-rzv2l-rs-probe"
