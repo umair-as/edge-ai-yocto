@@ -19,6 +19,12 @@ EDGE_MODULE_SIG_HASH  ?= "sha512"
 
 DEPENDS += "openssl-native"
 
+# do_package strips signed modules and re-signs those listed in
+# ${S}/modules.order (kas/patches/openembedded-core). These recipes build in a
+# subdirectory, so theirs would be stripped and left unsigned.
+INHIBIT_PACKAGE_STRIP = "1"
+INHIBIT_PACKAGE_DEBUG_SPLIT = "1"
+
 edge_sign_kernel_modules() {
     certdir="${STAGING_KERNEL_BUILDDIR}/certs"
     key="${STAGING_KERNEL_BUILDDIR}/${EDGE_MODULE_SIG_KEY_REL}"
@@ -43,10 +49,10 @@ edge_sign_kernel_modules() {
         if [ ! -f "${ko}" ]; then
             bbfatal "EDGE_SIGN_MODULES names ${m}, but ${ko} was not installed"
         fi
-        # Strip debug info before signing: package.bbclass skips strip and
-        # splitdebuginfo for signed modules (stripping invalidates the
-        # trailer), so an unstripped signed .ko ships its .debug_* sections
-        # and fails buildpaths QA on the TMPDIR paths inside them.
+        # Strip debug info before signing: do_package does not strip these
+        # modules (INHIBIT_PACKAGE_STRIP above), so an unstripped .ko would
+        # ship its .debug_* sections and fail buildpaths QA on the TMPDIR
+        # paths inside them.
         ${STRIP} --strip-debug --remove-section=.comment \
             --remove-section=.note --preserve-dates "${ko}"
         "${signtool}" ${EDGE_MODULE_SIG_HASH} \
