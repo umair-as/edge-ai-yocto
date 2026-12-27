@@ -95,10 +95,10 @@ offline runner, a signature policy for the base image, and a verified model stor
 | Control | Status | Implementation |
 |---|---|---|
 | 3.a — No committed credentials | ✅ | `EDGE_DEFAULT_PASSWORD_HASH` lives in operator-private `kas/local.yml`. Build fails if unset. |
-| 3.b — Two-account separation | ✅ | `root` (serial only) + `devel` (SSH-reachable, in wheel). Password hash from operator. |
-| 3.c — SSH login policy | ✅ | `AllowUsers devel`, `PermitRootLogin no`, modern Ciphers/Kex/MACs, `MaxAuthTries 6`. |
-| 3.d — Sudo via wheel, password required | ✅ | `edge-sudoers` ships `%wheel ALL=(ALL:ALL) ALL` (no NOPASSWD) on base and prod; only `edge-image-dev` adds the NOPASSWD override. |
-| 3.e — Pubkey baked at build | ✅ | `EDGE_DEVEL_SSH_PUBKEY_FILE` from `kas/local.yml`. Optional — falls back to password auth. |
+| 3.b — Two-account separation | ✅ | `root` (serial only) + `devel` (SSH-reachable, in wheel). Password hash from operator, for the serial console and sudo. |
+| 3.c — SSH login policy | ✅ | `AllowUsers devel`, `PermitRootLogin no`, modern Ciphers/Kex/MACs, `MaxAuthTries 3`, `PasswordAuthentication no`, keys read only from `/etc/ssh/authorized_keys.d` on the verity root. |
+| 3.d — Sudo via wheel, password required | ✅ | `edge-sudoers` ships `%wheel ALL=(ALL:ALL) ALL` (no NOPASSWD) on base and prod; `edge-image-dev` adds the NOPASSWD override. Prod adds `edge-sudoers-power`: reboot and power-off without the password. |
+| 3.e — Pubkey baked at build | ✅ | `scripts/ssh-key-init.sh` generates the pair; `EDGE_DEVEL_SSH_PUBKEY_FILE` names the public half. Build fails without it. |
 | 3.f — Password-quality enforcement | ✅ | `libpwquality` (PAM) in `packagegroup-edge-security` — strength checks on password set/change. |
 | 3.g — Per-device unique credentials | 📅 | First-boot provisioning service that mints a per-device hash from `/etc/machine-id`, writes it to `/etc/passwd` and prints it to serial. Needs thorough recovery testing. |
 
@@ -115,7 +115,7 @@ offline runner, a signature policy for the base image, and a verified model stor
 | Control | Status | Implementation |
 |---|---|---|
 | 5.a — TLS client trust store | ✅ | `ca-certificates` (Mozilla bundle) in `packagegroup-edge-security`. |
-| 5.b — Modern SSH ciphers | ✅ | curve25519-sha256, chacha20-poly1305, aes-gcm only (`edge-sshd-hardening` → `sshd_config.d/99-edge-hardening.conf`). |
+| 5.b — Modern SSH ciphers | ✅ | post-quantum key exchange only (mlkem768x25519, sntrup761x25519), ML-DSA-44/Ed25519 host and login keys, chacha20-poly1305 and aes-gcm (`edge-sshd-hardening` → `sshd_config.d/99-edge-hardening.conf`). |
 | 5.c — TLS for OTA bundles | ✅ | The `bundle-formats` allowlist (`verity crypt` by default; see 5.d) enforces integrity, plus mTLS transport: the `[streaming]` block in `system.conf` binds a client cert/key and CA, and the transfer runs as the unprivileged `ota` user. Hardware-validated on RZ/V2L — a 253 MB bundle streamed over HTTPS with client-certificate auth and installed to the inactive slot. Requires a per-device identity in `/etc/ota` (`EDGE_OTA_CERT_DIR`); not shipped by default. |
 | 5.d — OTA bundle payload confidentiality | 🟡 | RAUC `crypt` bundles (AES-256 payload, manifest CMS-enveloped to recipient certs) wired behind `EDGE_ENABLE_RAUC_BUNDLE_ENCRYPTION`, **on by default since 2026-09-04**. Kernel side verified present (`CONFIG_DM_CRYPT` and the AES/CBC deps are `=y` in the built config); recipient key generation, image provisioning and `bundle-formats` switching are wired and **hardware-validated** — a transition release then a crypt release both installed over ordinary OTA on RZ/V2L, booted, and passed the verity/smoke-test suite on both slots. 🟡, not ✅: the dev flow uses one shared fleet key with no revocation path, and the default bakes that key into every image rather than requiring an explicit opt-in. See [ota-updates.md](../dev/ota-updates.md). |
 
@@ -148,7 +148,7 @@ offline runner, a signature policy for the base image, and a verified model stor
 | Control | Status | Implementation |
 |---|---|---|
 | 9.a — SYN cookies | ✅ | `net.ipv4.tcp_syncookies=1`. |
-| 9.b — sshd rate limiting | ✅ | `MaxAuthTries 6`, `LoginGraceTime 30`, `MaxStartups 10:30:60`. |
+| 9.b — sshd rate limiting | ✅ | `MaxAuthTries 3`, `LoginGraceTime 30`, `MaxStartups 10:30:60`. |
 | 9.c — journald rate limiting | ✅ | 1000 messages / 30s. |
 | 9.d — fail2ban / brute-force lockout | 📅 | `meta-security` provides `fail2ban`; it is not in `packagegroup-edge-security`. |
 

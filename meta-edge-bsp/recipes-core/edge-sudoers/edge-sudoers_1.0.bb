@@ -12,6 +12,7 @@ inherit allarch
 SRC_URI = " \
     file://10-edge-wheel \
     file://15-edge-wheel-nopasswd \
+    file://15-edge-wheel-power \
 "
 
 S = "${UNPACKDIR}"
@@ -25,6 +26,8 @@ do_install() {
         ${D}${sysconfdir}/sudoers.d/10-edge-wheel
     install -m 0440 -o root -g root ${UNPACKDIR}/15-edge-wheel-nopasswd \
         ${D}${sysconfdir}/sudoers.d/15-edge-wheel-nopasswd
+    install -m 0440 -o root -g root ${UNPACKDIR}/15-edge-wheel-power \
+        ${D}${sysconfdir}/sudoers.d/15-edge-wheel-power
 }
 
 # Two output packages: -nopasswd carries the NOPASSWD override; main
@@ -32,9 +35,10 @@ do_install() {
 # conventional -dev) keeps the name semantic AND avoids colliding with
 # defaults.bbclass's auto-PACKAGES (which already lists ${PN}-dev for
 # headers / dev-libs).
-PACKAGES =+ "${PN}-nopasswd"
+PACKAGES =+ "${PN}-nopasswd ${PN}-power"
 
 FILES:${PN}-nopasswd = "${sysconfdir}/sudoers.d/15-edge-wheel-nopasswd"
+FILES:${PN}-power    = "${sysconfdir}/sudoers.d/15-edge-wheel-power"
 FILES:${PN}          = "${sysconfdir}/sudoers.d/10-edge-wheel"
 
 SUMMARY:${PN}-nopasswd     = "NOPASSWD override for %wheel (dev images only)"
@@ -42,9 +46,15 @@ DESCRIPTION:${PN}-nopasswd = "Drop-in overriding 10-edge-wheel to make %wheel \
 passwordless. Installed by edge-image-dev; edge-image-base omits it."
 RDEPENDS:${PN}-nopasswd    = "${PN}"
 
+SUMMARY:${PN}-power     = "Reboot and power-off for %wheel without a password"
+DESCRIPTION:${PN}-power = "Drop-in that lets an update over SSH reboot \
+without the 10-edge-wheel prompt. Installed by edge-image-prod."
+RDEPENDS:${PN}-power    = "${PN}"
+
 # Without this, do_package's QA check trips on the 0440 perm.
 INSANE_SKIP:${PN}          = "rdepends"
 INSANE_SKIP:${PN}-nopasswd = "rdepends"
+INSANE_SKIP:${PN}-power    = "rdepends"
 
 # sudo itself must be in the image. Pulled by packagegroup-edge-base
 # but tracked here too so the dependency is explicit if this recipe is

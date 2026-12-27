@@ -42,10 +42,12 @@ local_conf_header:
     # TMPDIR = "${TOPDIR}/../tmp"
 
   edge_credentials: |
-    # REQUIRED. Build fails noisily if EDGE_DEFAULT_PASSWORD_HASH is unset
+    # Serial console password, REQUIRED on every image. SSH does not accept it.
+    # Build fails noisily if EDGE_DEFAULT_PASSWORD_HASH is unset
     # OR if it doesn't parse as a valid sha512crypt digest. Sets the
     # password for root + devel (same hash).
-    # Generate the hash with:
+    # scripts/set-image-password.sh asks for a password and fills this in,
+    # escaped. By hand, generate the hash with:
     #     openssl passwd -6 'your-password'
     # or:
     #     mkpasswd --method=sha-512 'your-password'
@@ -69,11 +71,10 @@ local_conf_header:
     # `openssl passwd -6 'your-password'`, every `$` escaped as `\$`.
     EDGE_DEFAULT_PASSWORD_HASH = "REPLACE_ME_WITH_OUTPUT_OF_openssl_passwd_-6"
 
-    # OPTIONAL. Path on the build host to your SSH public key (~/.ssh/id_ed25519.pub
-    # or similar). When set, the build bakes the key into devel's
-    # ~/.ssh/authorized_keys so you can pubkey-SSH from first boot.
-    # Leave unset to ssh-copy-id manually after first password-auth login.
-    # EDGE_DEVEL_SSH_PUBKEY_FILE = "/home/your-user/.ssh/id_ed25519.pub"
+    # SSH login is key only, on every image. scripts/ssh-key-init.sh generates
+    # the key pair; its public half under keys/dev/ssh/ is the default here.
+    # Set this only to use another public key file, one key per line.
+    # EDGE_DEVEL_SSH_PUBKEY_FILE = "/path/to/key.pub"
 
   rm_work: |
     # Reclaim build/<BOARD>/tmp/work/ after each recipe finishes do_build, EXCEPT

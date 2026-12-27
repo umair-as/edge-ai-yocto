@@ -103,6 +103,30 @@ CORE_IMAGE_EXTRA_INSTALL += "${@bb.utils.contains('EDGE_ENABLE_OBSERVABILITY', '
 # packagegroup gets the container runtime whether or not it came through this
 # class. One source, no second place to forget. See ADR-0012.
 
+# sshd accepts keys only, so an image without a usable one has no SSH login.
+def edge_ssh_pubkey_problem(d):
+    import os, re
+    path = d.getVar('EDGE_DEVEL_SSH_PUBKEY_FILE')
+    if not path:
+        return (
+            "EDGE_DEVEL_SSH_PUBKEY_FILE is empty, and sshd accepts keys only.\n"
+            "  Remove the override to use the key from scripts/ssh-key-init.sh."
+        )
+    if not os.path.isfile(path):
+        return (
+            "EDGE_DEVEL_SSH_PUBKEY_FILE does not exist: %s\n"
+            "  Generate the SSH key with scripts/ssh-key-init.sh." % path
+        )
+    with open(path, errors='replace') as f:
+        lines = [l.strip() for l in f if l.strip() and not l.startswith('#')]
+    # The types sshd accepts (PubkeyAcceptedAlgorithms, edge-sshd-hardening).
+    if not lines or not all(re.match(r'(ssh-mldsa44-ed25519|ssh-ed25519|ssh-rsa) [A-Za-z0-9+/]+=*( |$)', l) for l in lines):
+        return (
+            "EDGE_DEVEL_SSH_PUBKEY_FILE is not a list of ssh-mldsa44-ed25519,\n"
+            "  ssh-ed25519 or ssh-rsa public keys, the types this image's sshd accepts: %s" % path
+        )
+    return None
+
 # EDGE_DEFAULT_PASSWORD_HASH validation, three independent guards:
 #  1. presence: empty / unset.
 #  2. shell-escape: every `$` MUST be backslash-prefixed (`\$`).
@@ -158,13 +182,18 @@ def edge_password_hash_problem(d):
         )
     return None
 
-python edge_check_password_hash() {
-    problem = edge_password_hash_problem(d)
-    if problem:
-        bb.fatal(problem)
+def edge_credential_problems(d):
+    return [p for p in (edge_password_hash_problem(d), edge_ssh_pubkey_problem(d)) if p]
+
+python edge_check_credentials() {
+    problems = edge_credential_problems(d)
+    if problems:
+        bb.fatal("\n".join(problems))
 }
-do_rootfs[prefuncs] += "edge_check_password_hash"
-edge_check_password_hash[vardeps] += "EDGE_DEFAULT_PASSWORD_HASH"
+do_rootfs[prefuncs] += "edge_check_credentials"
+edge_check_credentials[vardeps] += "EDGE_DEFAULT_PASSWORD_HASH EDGE_DEVEL_SSH_PUBKEY_FILE"
+# A new key at the same path must rebuild the rootfs.
+do_rootfs[file-checksums] += "${@'%s:True' % d.getVar('EDGE_DEVEL_SSH_PUBKEY_FILE') if d.getVar('EDGE_DEVEL_SSH_PUBKEY_FILE') else ''}"
 
 # Board contract and accelerator selection, both fail-closed. A missing
 # conf/machine/include/edge-board-${MACHINE}.inc is otherwise silent (bitbake
@@ -173,9 +202,8 @@ edge_check_password_hash[vardeps] += "EDGE_DEFAULT_PASSWORD_HASH"
 # accelerator.
 python () {
     # Warn, not fatal: a whole-tree `bitbake -p` parses this class.
-    # edge_check_password_hash is the enforcing copy.
-    problem = edge_password_hash_problem(d)
-    if problem:
+    # edge_check_credentials is the enforcing copy.
+    for problem in edge_credential_problems(d):
         bb.warn("%s\n  This is fatal at do_rootfs; the image will not build."
                 % problem)
 

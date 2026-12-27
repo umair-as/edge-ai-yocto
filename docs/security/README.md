@@ -57,8 +57,8 @@ Documents here:
 |---|---|---|
 | Boot integrity | U-Boot verifies image-specific signed FITs (`sha256,rsa4096:edge-fit-dev`) on both boards; TF-A authentication (RZ/V2L) remains off | `meta-edge-bsp/recipes-bsp/{trusted-firmware-a,u-boot,...}`, per-board U-Boot bbappends under `meta-edge-bsp/dynamic-layers/`, `meta-edge-distro/classes/edge-verity-image.bbclass` |
 | Build-time userspace hardening | `security_flags.bbclass` (auto-inherit via `defaultsetup.conf`) — PIE / SSP-strong / FORTIFY_SOURCE / Wformat | distro-wide; verify `bitbake-getvar -r <recipe> SECURITY_CFLAGS` |
-| Default credentials | `extrausers` with `EDGE_DEFAULT_PASSWORD_HASH` from operator's `kas/local.yml` (gitignored). Build fails noisily if unset. | `meta-edge-distro/conf/distro/include/edge-users.inc`, `kas/local.yml.example` |
-| Login policy | `root` shell allowed on physical serial only; SSH denies root, allows `devel` (in `wheel` group). | `edge-sshd-hardening` ships `sshd_config.d/99-edge-hardening.conf`; `edge-sudoers` ships `sudoers.d/10-edge-wheel` (password required, no NOPASSWD) |
+| Default credentials | `extrausers` with `EDGE_DEFAULT_PASSWORD_HASH` from operator's `kas/local.yml` (gitignored). Build fails noisily if unset. For the serial console and sudo only. | `meta-edge-distro/conf/distro/include/edge-users.inc`, `kas/local.yml.example` |
+| Login policy | `root` shell allowed on physical serial only; SSH denies root, allows `devel` (in `wheel` group). SSH accepts keys only, the serial console asks for the password, on every image. | `edge-sshd-hardening` ships `sshd_config.d/99-edge-hardening.conf`; `edge-sudoers` ships `sudoers.d/10-edge-wheel` (password required, no NOPASSWD) |
 | Kernel hardening | KASLR + kstack randomization, init-on-{alloc,free}, slab-freelist-{random,hardened}, hardened usercopy, stack-protector-strong, kexec off, /proc/kcore off, ldisc_autoload off, unpriv BPF off-default. LSM stack `lockdown,yama,landlock,selinux,bpf`. The prod `.config` is gated against a KSPP baseline in every prod kernel build (`do_edge_khc_gate`) | `meta-edge-bsp/recipes-kernel/linux/files/cfg/security-hardening.cfg`, applied to every kernel provider via `edge-kernel-policy.inc`; baselines in `files/khc/`; snapshot in [`kernel-config/`](kernel-config/README.md) |
 | Kernel cmdline (boot args) | Signed slot DTB carries dm-verity geometry and hardening arguments | `meta-edge-distro/classes/edge-verity-image.bbclass` |
 | Runtime rootfs integrity | Read-only ext4 with appended dm-verity tree; root hash authenticated by the slot FIT | `edge-verity-image.bbclass`, RAUC raw slots, `fitImage-A/B` |
@@ -81,7 +81,6 @@ Documents here:
 
 - `stateless-rootfs` / writable `/etc` overlay policy
 - LUKS-encrypted `/data` partition with TPM-sealed key
-- `PasswordAuthentication no` on SSH (pubkey-only)
 - Provisioning service that mints per-device credentials at first boot
 - Fail2ban + intrusion detection (`meta-ids`)
 - OpenSCAP profile scans + CI gate
