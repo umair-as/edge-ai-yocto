@@ -29,10 +29,14 @@ Environment=LD_LIBRARY_PATH=/dxm1/lib
 Environment=DXRT_DYNAMIC_IPC_ENDPOINT=/run/dxrt/ipc.sock
 Exec=/dxm1/bin/run_model -m /dxm1/model/model.dxnn -b
 
+# Pinned tensor buffers count against this limit (20-edge-dxm1-memlock.conf).
+Ulimit=memlock=268435456:268435456
+
 Notify=false
 
 [Service]
 Type=oneshot
+LimitMEMLOCK=256M
 # dxrtd is a system unit; a user unit cannot order against it, and Type=simple
 # reports started at exec, before /run/dxrt/ipc.sock exists. Wait for the
 # socket (bounded), and retry a start that still lost the race.

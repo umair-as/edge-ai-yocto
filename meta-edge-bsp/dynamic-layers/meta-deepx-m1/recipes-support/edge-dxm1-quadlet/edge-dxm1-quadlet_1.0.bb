@@ -7,7 +7,10 @@ SECTION     = "console/utils"
 LICENSE     = "MIT"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
 
-SRC_URI = "file://dxm1-inference.container"
+SRC_URI = " \
+    file://dxm1-inference.container \
+    file://20-edge-dxm1-memlock.conf \
+"
 
 inherit allarch
 
@@ -21,8 +24,14 @@ do_install() {
     install -d ${D}${sysconfdir}/containers/systemd/users/${EDGE_CTR_UID}
     install -m 0644 ${UNPACKDIR}/dxm1-inference.container \
         ${D}${sysconfdir}/containers/systemd/users/${EDGE_CTR_UID}/dxm1-inference.container
+
+    install -D -m 0644 ${UNPACKDIR}/20-edge-dxm1-memlock.conf \
+        ${D}${sysconfdir}/systemd/system/user@${EDGE_CTR_UID}.service.d/20-edge-dxm1-memlock.conf
 }
 
 RDEPENDS:${PN} = "edge-ctr-user"
 
-FILES:${PN} = "${sysconfdir}/containers/systemd/users/${EDGE_CTR_UID}/dxm1-inference.container"
+FILES:${PN} = " \
+    ${sysconfdir}/containers/systemd/users/${EDGE_CTR_UID}/dxm1-inference.container \
+    ${sysconfdir}/systemd/system/user@${EDGE_CTR_UID}.service.d/20-edge-dxm1-memlock.conf \
+"

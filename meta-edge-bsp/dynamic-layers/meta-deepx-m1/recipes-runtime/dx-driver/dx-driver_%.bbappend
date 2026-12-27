@@ -8,7 +8,7 @@ S = "${UNPACKDIR}/${BP}/modules"
 # signs the .ko. edge-image.bbclass then checks every module in the image
 # carries a trailer. No second signer here.
 
-# BCM2712 MSI path. v2.6.0 forces a single MSI vector behind RPI_BUILD
+# BCM2712 MSI path. The driver forces a single MSI vector behind RPI_BUILD
 # (the brcmstb MSI controller hands out unaligned base data and NPU-done
 # interrupts are otherwise dropped), but upstream gates it on the substring
 # "rpi" in KERNEL_DIR, which a Yocto STAGING_KERNEL_BUILDDIR path

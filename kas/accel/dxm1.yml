@@ -12,7 +12,7 @@
 # EDGE_ACCEL is checked against the machine's EDGE_ACCEL_SUPPORTED in
 # edge-image.bbclass. An unsupported pair is a parse error naming both.
 #
-# Every DEEPX package is LICENSE = "Proprietary" under a customer licence: the
+# dx-rt is LICENSE = "Proprietary" under a customer licence: the
 # recipes and this composition are publishable, an image or bundle built from
 # them is not. EDGE_ACCEL_PROPRIETARY marks the artifacts (edge-image.bbclass).
 #
@@ -25,10 +25,11 @@ header:
 repos:
   meta-deepx-m1:
     url: https://github.com/DEEPX-AI/meta-deepx-m1.git
-    # walnascar (Yocto 5.2) branch: nearest to wrynose, one dx-driver
-    # version. No upstream branch is wrynose-compatible; see the patches.
-    branch: walnascar
-    commit: 189b59246151669c81c21ea75501bd129fe1db9e
+    # scarthgap branch: the vendor updates its recipes there (dx-driver 2.7.1,
+    # dx-rt 3.5.1). dx-rt 3.5.1 needs card firmware 2.7.6 and dx-driver 2.7.0
+    # or newer. No upstream branch is wrynose-compatible; see the patches.
+    branch: scarthgap
+    commit: c06e5dea19ccf62f0e13c806e6360abf709c7a57
     # The layer sits at the repo root.
     layers:
       .:
@@ -36,15 +37,25 @@ repos:
       # LAYERSERIES_COMPAT cannot be amended from local.conf: bitbake reads it
       # right after parsing each layer.conf and deletes the variable
       # (lib/bb/cookerdata.py). Patching the layer is the only route.
-      wrynose-compat:
+      0001-wrynose-compat:
         repo: edge-ai-yocto
         path: kas/patches/meta-deepx-m1/0001-layer.conf-declare-wrynose-compatibility.patch
+      # Local files and archives come from UNPACKDIR, not WORKDIR, inside the
+      # vendor's own task functions, which a bbappend cannot edit.
+      0002-recipes-use-unpackdir:
+        repo: edge-ai-yocto
+        path: kas/patches/meta-deepx-m1/0002-recipes-use-UNPACKDIR.patch
       # dx-rt's do_install runs pip with build isolation, which fetches
       # setuptools from PyPI; bitbake gives do_install no network. The fix
       # belongs inside upstream's pip invocation, which a bbappend cannot edit.
-      dx-rt-no-build-isolation:
+      0003-dx-rt-no-build-isolation:
         repo: edge-ai-yocto
-        path: kas/patches/meta-deepx-m1/0002-dx-rt-no-build-isolation.patch
+        path: kas/patches/meta-deepx-m1/0003-dx-rt-no-build-isolation.patch
+      # The vendor's Python build patch has no Upstream-Status, which oe-core
+      # refuses at do_patch.
+      0004-dx-rt-upstream-status:
+        repo: edge-ai-yocto
+        path: kas/patches/meta-deepx-m1/0004-dx-rt-add-Upstream-Status-to-the-Python-build-patch.patch
 
 local_conf_header:
   accel_dxm1: |
@@ -57,6 +68,6 @@ local_conf_header:
     # dx-rt ships its own measurement tools (dxtop, dxbenchmark).
     EDGE_ACCEL_TEST_INSTALL = ""
 
-    # DEEPX packages are proprietary: images and bundles carrying them are
+    # dx-rt is proprietary: images and bundles carrying them are
     # not redistributable. Consumed by edge-image.bbclass.
     EDGE_ACCEL_PROPRIETARY = "1"
