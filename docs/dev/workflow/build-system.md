@@ -23,6 +23,23 @@ kas/base.yml : kas/machines/<BOARD>.yml : kas/local.yml : <flag fragments> : kas
 `make -s stack BOARD=<board>` prints this composition without invoking kas.
 Pass the same capability flags and layout as the intended build.
 
+### Why different build trees contain the same overrides
+
+Each `build/<BOARD>/conf/local.conf` includes the shared host settings.
+An assignment such as `RM_WORK_EXCLUDE:append:raspberrypi5 = " linux-edge-mainline"`
+can appear in every tree. BitBake applies it only when the machine override
+is active. An unqualified `+=` applies to every tree that includes the overlay.
+Edit the kas input because kas regenerates the configuration.
+
+Wrynose's `rm_work.bbclass` adds each recipe inheriting `kernel` to its own
+exclusion list during task preprocessing. Check the recipe's
+`temp/log.do_rm_work` for the actual skip decision. Use machine overrides
+for additional work trees you need to keep on just one board.
+
+Only the Pi machine includes `kas/tpm.yml`. Check `conf/bblayers.conf` for
+enabled layers and the deployed rootfs manifest for installed packages.
+A layer can also change an existing recipe through a matching append.
+
 Layer clones live in `.kas/` (`KAS_WORK_DIR`). In a linked Git checkout,
 Make and `scripts/env.sh` pin this path to that checkout even if the caller
 has inherited a different layer directory. `KAS_REPO_REF_DIR` points at a
@@ -95,7 +112,7 @@ encryption off.
   `KAS_REPO_REF_DIR`. Downloads, sstate and `kas/local.yml` are untouched.
 - `make lock` writes `kas/base.lock.yml`, freezing floating branches to SHAs.
 - `make cve ARGS='<subcommand> …'` runs host analysis and release monitoring.
-  Use `make cve` for help and see [CVE triage](../security/cve-triage.md).
+  Use `make cve` for help and see [CVE triage](../../security/cve-triage.md).
 - `make dtb-diff OLD=… NEW=…` compares two DTBs or UKIs node by node (status,
   `reg`, `compatible`) and fails when a node becomes enabled that `ACCEPT=`
   does not list. It is a review aid for kernel and layer bumps, not a full

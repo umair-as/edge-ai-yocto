@@ -6,12 +6,8 @@
 # major git-cliff bump may rename keys, so the workflow pins the binary version
 # rather than tracking latest.
 #
-# Input style: Conventional Commits (type(scope): description). 100% of this
-# repo's history conforms. Grouping is by commit *type* only — deliberately not
-# by scope — so this file lifts unchanged to the Rust crate repos (mcp-serial-rs,
-# mcp-netdiag-rs). The only repo-specific value is the GitHub slug, which is
-# injected at runtime via the GITHUB_REPO env var (github.repository in CI), not
-# hard-coded here.
+# Use Conventional Commits (type(scope): description). Group by type so the
+# configuration stays portable across scopes. CI supplies the GitHub slug through GITHUB_REPO.
 
 [changelog]
 # Rendered once at the top of CHANGELOG.md; stripped from the --latest release body.

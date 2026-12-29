@@ -59,4 +59,4 @@ The gdb helper scripts (`lx-ps`, `lx-dmesg`, `lx-symbols`) need
 `make scripts_gdb` (`linux-renesas_6.12.bbappend`); source
 `${B}/scripts/gdb/vmlinux-gdb.py` in gdb. KASLR is compiled out in the JTAG kernel,
 so `file vmlinux` plus connect needs no offset. Full lab setup:
-[`../jtag/README.md`](../jtag/README.md).
+[JTAG kernel debugging](../jtag/README.md).

@@ -65,7 +65,7 @@ Grype reports 38 Go vulnerabilities in podman.
 
 # Correct
 A kernel version bump is the main lever for kernel CVEs; measure its effect
-with the controlled comparison in VULN-HANDLING.md §8.2.
+with the controlled comparison in vuln-handling.md §8.2.
 Grype over the rootfs reports vendored Go-module findings that sbom-cve-check
 does not evaluate.
 ```

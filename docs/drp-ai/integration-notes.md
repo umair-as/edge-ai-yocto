@@ -2,7 +2,7 @@
 
 The non-obvious decisions and gotchas behind the DRP-AI integration — the material a
 maintainer needs when touching these recipes, kept out of the [README](README.md) so
-that stays orientation. Driver-port specifics are in [port-notes.md](port-notes.md).
+that stays orientation.
 
 ## Runtime and app recipes
 
@@ -60,7 +60,7 @@ flowchart LR
 
 > `/dev/drpai0` only *configures and triggers* the engine (control plane, dashed); the
 > bulk tensors never flow through the driver — they live in the three regions. That is
-> why the [driver port](port-notes.md) was small.
+> why the [driver port](#driver-port-to-linux-cip-612) was small.
 
 - **`drp_reserved`** — the accelerator's working set. A dedicated `memblock_reserve`
   carveout, *not* CMA. (Subtlety: the DT `reusable` keyword is a no-op without a
@@ -109,3 +109,26 @@ levels. Run the container as the SSH user and you couple its lifecycle to a huma
 login session — the user-level systemd instance only exists while that human is "logged
 in," so a reboot-survivable workload built on it is built on sand. Hence the dedicated,
 `nologin`, linger-by-design `edge-ctr` principal (properties in the [README](README.md#container-native-identity)).
+
+## Driver port to linux-cip 6.12
+
+The driver is [rzv2l-drpai-driver](https://github.com/umair-as/rzv2l-drpai-driver)
+(GPL-2.0), forward-ported from Renesas' 6.1 baseline. The
+`kernel-module-drpai` recipe fetches it, pinned by commit.
+
+- **The port is small** because `/dev/drpai0` is a control-plane character
+  device. Tensors never pass through it, so changes to the dma-buf API do not
+  affect it.
+- **API changes**, guarded with `LINUX_VERSION_CODE` so the source still builds
+  on 6.1: `class_create()` lost its `owner` argument and `DEFINE_SEMAPHORE()`
+  gained a count (6.4), the platform driver's `.remove` returns `void` (6.11),
+  and `<linux/vmalloc.h>` must be included explicitly.
+- **One kernel patch.** The driver calls `dcache_clean_inval_poc()` and
+  `dcache_inval_poc()`, which 6.12 does not export to modules. A two-line board
+  patch exports both. Without it the out-of-tree build fails in `modpost`.
+- **Device tree.** The `renesas,rzv2l-drpai` node supplies registers, clocks,
+  reset and the four completion interrupts that
+  [show the accelerator ran](README.md#proof-its-the-accelerator).
+- **Fetched, not vendored.** A pinned repository keeps the driver's history,
+  license and origin visible in the SBOM. The export patch stays with the
+  kernel recipe.

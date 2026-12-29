@@ -9,10 +9,9 @@ model compilation is not covered — the sample model used for validation is
 a pre-compiled artifact from the vendor's DX-Stream sample tarball.
 
 - [`README.md`](README.md) — this page: at a glance, architecture, proof, status.
-- [`port-notes.md`](port-notes.md) — composing the vendor layer on wrynose and
-  the kernel facts the card depends on.
 - [`integration-notes.md`](integration-notes.md) — service identity, device
-  policy, the rootless inference Quadlet, the payload contract.
+  policy, the rootless inference Quadlet, the payload contract, the vendor
+  layer patches and the kernel facts the card depends on.
 
 ## At a glance
 
@@ -99,7 +98,7 @@ mechanism.
 ## Manual profiling
 
 Capture matched idle/contention timings and summarize them offline with the
-standalone [DX-M1 profiling workflow](../dev/dxm1-profiling.md).
+standalone [DX-M1 profiling workflow](profiling.md).
 
 ## Status
 

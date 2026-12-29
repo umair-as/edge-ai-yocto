@@ -10,7 +10,7 @@ metadata:
 
 Run the steps in order and stop at the first one that fails. Report what each
 step showed. The rules live in AGENTS.md ("Branch strategy", "Commit style",
-"Validating behaviour changes") and `docs/dev/ci.md`; this skill only orders
+"Validating behaviour changes") and `docs/dev/workflow/ci.md`; this skill only orders
 them.
 
 1. **Hardware gate.** If the change affects runtime behaviour on a board

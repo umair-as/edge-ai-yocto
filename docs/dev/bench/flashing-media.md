@@ -1,10 +1,28 @@
-# Flashing a wic image to removable media
+# Flashing and updating a board
 
-How to write an `edge-image-*.wic.zst` to an SD card or USB stick, and the one
-pitfall that bites a card reused from another board.
+| Board | First installation | Boot details |
+|---|---|---|
+| Renesas RZ/V2L | [microSD](#two-ways-to-write) or [eMMC](../emmc/rzv2l.md) | [RZ/V2L boot chain](../bootchain/rzv2l.md) |
+| Raspberry Pi 5 | [microSD in a host card reader](#raspberry-pi-5) | [Pi firmware and U-Boot](../bootchain/raspberrypi5.md) |
+| Arduino VENTUNO Q | [eMMC via USB EDL](../emmc/ventuno-q.md#prerequisites) | [Verify the boot and recover a slot](../emmc/ventuno-q.md#verification-on-the-board) |
+
+For a working A/B installation, use [RAUC on RZ/V2L or Pi](../ota/README.md)
+or [RAUC on VENTUNO Q](../emmc/ventuno-q.md#updates). A full install replaces
+user data. The VENTUNO Q OS installer preserves the Qualcomm firmware.
+Keep its factory GPT and ESP backups. The SD commands below do not apply to it.
+
+## Raspberry Pi 5
+
+Build with `make dev BOARD=raspberrypi5`. Both the board and machine names
+are `raspberrypi5`. The dev image is
+`build/raspberrypi5/tmp/deploy/images/raspberrypi5/edge-image-dev-raspberrypi5.rootfs.wic.zst`.
+Use the full write below if the card previously booted another board.
+When the write finishes, eject the card and insert it with the Pi powered off.
 
 ## Two ways to write
 
+For RZ/V2L microSD use `rzv2l` for `<board>` and `smarc-rzv2l` for `<machine>`.
+Replace both placeholders and the device name before running a command.
 Identify the target with `lsblk` first — it is the whole disk (`/dev/sdX`),
 never a partition, and never the host's own disks.
 
@@ -45,7 +63,19 @@ microSD over the USB OTG port as a mass-storage disk:
 5. Power off, SW11 to eSD `ON, ON, OFF, ON`, power on.
 
 With SW1-2 OFF the same `ums 0 mmc 0` exports the eMMC user area instead
-([eMMC provisioning](emmc/rzv2l.md)).
+([eMMC provisioning](../emmc/rzv2l.md)).
+
+## After first boot
+
+Check `/etc/buildinfo`, `rauc status` and `systemctl --failed` on the board.
+For an SSH-accessible lab board, set `board` to its hostname and run from
+the checkout. The smoke suite starts temporary containers and deliberately
+triggers a userspace core dump on dev.
+
+```bash
+scripts/dev/edge-checks/build.sh verity | ssh devel@"$board" bash -s
+scripts/dev/edge-checks/build.sh smoke | ssh devel@"$board" bash -s
+```
 
 ## Why a reused card needs the full write
 

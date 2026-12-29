@@ -138,7 +138,7 @@ local_conf_header:
     # bundles. The payload is
     # AES-256 encrypted and the manifest is CMS-enveloped to the recipient
     # certs; the device decrypts with the matching private key — see
-    # docs/dev/ota-updates.md.
+    # docs/dev/ota/README.md.
     #
     # scripts/rauc-init-certs.sh generates the recipient keypair alongside
     # the signing PKI; edge-floor.inc defaults the three paths below to what
@@ -195,7 +195,7 @@ local_conf_header:
     # declared with ?= in meta-edge-distro/conf/distro/include/edge-features.inc.
     # Set them here, or pass the corresponding make flag. A bare shell
     # export does NOT work: bitbake filters the inherited environment at
-    # startup, and kas forwards only its env: keys. See docs/dev/build-system.md.
+    # startup, and kas forwards only its env: keys. See docs/dev/workflow/build-system.md.
 
     # --- Tier profile -----------------------------------------------------
     # EDGE_PROFILE (dev|prod) is set per make target (`make prod`,

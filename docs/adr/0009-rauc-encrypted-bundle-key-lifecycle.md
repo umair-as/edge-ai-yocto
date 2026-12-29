@@ -179,4 +179,4 @@ data encryption, or boot-chain anti-rollback. Those remain separate controls.
 - [ADR-0003](0003-block-layer-integrity-confidentiality.md) — integrity, confidentiality, and sealed-key layer boundaries
 - [ADR-0005](0005-image-class-ota-backend.md) — OTA backend abstraction
 - [ADR-0008](0008-runtime-rootfs-verity.md) — runtime rootfs integrity and coordinated bundle contents
-- [OTA updates](../dev/ota-updates.md) — operator workflow and configuration
+- [OTA updates](../dev/ota/README.md) — operator workflow and configuration

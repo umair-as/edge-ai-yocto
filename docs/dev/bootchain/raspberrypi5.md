@@ -101,7 +101,7 @@ removes a file absent from the backup backs that file up first.
 
 `bcm2712-rpi-5-b.dtb` carries the injected FIT signing key (see "Trust anchor
 coupling" in [README.md](README.md)). An unbootable `/boot` is recovered by
-rewriting the card from a host ([flashing-media.md](../flashing-media.md)).
+rewriting the card from a host ([flashing-media.md](../bench/flashing-media.md)).
 
 Hardware-validated 2026-10-08 (delivered by RAUC OTA, apply/backup/`--restore`
 round trip hash-verified) and 2026-10-09 against a scratch FAT volume.

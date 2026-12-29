@@ -156,7 +156,7 @@ class ReminderTest(unittest.TestCase):
     def test_a_mention_of_start_is_not_a_start(self):
         for command in (
             "sed -i 's/after agent-build.py start,/x/' notes.md",
-            'grep -n "agent-build.py start" docs/dev/agent-builds.md',
+            'grep -n "agent-build.py start" docs/dev/workflow/agent-builds.md',
         ):
             with self.subTest(command=command):
                 self.assertIsNone(run_hook(self.payload(command, "")))

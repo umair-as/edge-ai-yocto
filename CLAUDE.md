@@ -10,7 +10,7 @@ on operator request.
 
 ## Build hooks and review
 
-- Follow the [build launcher guide](docs/dev/agent-builds.md) for detached
+- Follow the [build launcher guide](docs/dev/workflow/agent-builds.md) for detached
   builds and completion waits. Attach a background Bash wait after each
   launch or relaunch. On pickup, reattach to active runs. The wait-reminder
   hook reports the relevant run path.
@@ -27,7 +27,7 @@ Use `mcp-serial-rs` for direct UART access to authorized boards. Installation
 and usage are documented in the
 [mcp-serial-rs repository](https://github.com/umair-as/mcp-serial-rs).
 
-Follow the [serial console runbook](docs/dev/serial-console.md) for board
+Follow the [serial console runbook](docs/dev/bench/serial-console.md) for board
 procedures and shared console viewing. Coordinate exclusive ownership with the
 operator before opening the port. Release sessions and stop console tees that
 this task opened when the console work is done. Leave other owners' sessions

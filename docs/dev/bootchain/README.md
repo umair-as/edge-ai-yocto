@@ -83,7 +83,7 @@ passes only when the updater refuses with the expected message and the bootchain
 storage is byte-identical afterwards.
 
 Procedures for driving a board console (reboot and read, stop autoboot, U-Boot
-commands) are in [../serial-console.md](../serial-console.md).
+commands) are in [serial-console.md](../bench/serial-console.md).
 `scripts/dev/serial-console-tee.py` shares one console between a person and a tool:
 `serve` owns the port, appends everything the board prints to a log and reopens the
 port when a board-powered USB-serial adapter re-enumerates; `tail -f` the log to

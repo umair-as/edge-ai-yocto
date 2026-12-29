@@ -37,7 +37,7 @@ target and flag catalogue.
 Pass build settings as Make arguments. For example, `make dev JTAG=1 BPF=1`
 composes capability fragments, and `LAYOUT=emmc` selects the eMMC layout.
 The build directory records its selected layout. The board composes its own
-accelerator. See the [build system guide](docs/dev/build-system.md).
+accelerator. See the [build system guide](docs/dev/workflow/build-system.md).
 
 ## KAS composition
 
@@ -118,7 +118,7 @@ or can silently omit expected output.
   Build, test and lint results establish the checks they ran.
 - Record reproducible commands, observed outcomes and unverified claims in
   the change record or commit body.
-  [Evidence and continuity](docs/dev/agent-workflow.md)
+  [Evidence and continuity](docs/dev/workflow/agent-workflow.md)
 
 ## Working economically
 
@@ -131,7 +131,7 @@ or can silently omit expected output.
 - Coordinate shared build and bench ownership. Run one BitBake workload per
   host. Launch long builds through the detached launcher, report the run and
   its read-only attach command, and use launcher status or wait to monitor it.
-  [Build launcher guide](docs/dev/agent-builds.md)
+  [Build launcher guide](docs/dev/workflow/agent-builds.md)
 - Before concurrent edits or build-state changes, use an isolated checkout
   when needed and follow the [worktree skill](.claude/skills/yocto-worktree/SKILL.md)
   to seed and verify shared caches. Preserve existing source and build state.
@@ -151,7 +151,7 @@ a cross-scope change. Worktrees provide isolation for this workflow.
 Before opening a PR, pass `make check` and include its final `RESULT:` line
 in the PR body. For changes that affect parsing or builds, also have
 BitBake evidence for the affected board: a passing build of the changed
-recipes or image from the same inputs, or the targeted preflight. [CI guide](docs/dev/ci.md)
+recipes or image from the same inputs, or the targeted preflight. [CI guide](docs/dev/workflow/ci.md)
 
 Release with annotated `vMAJOR.MINOR.PATCH` tags. The tag, `DISTRO_VERSION`
 and RAUC bundle version must agree.
@@ -167,12 +167,12 @@ Where a skill and `.claude/rules/` disagree, follow the rules.
 | Project documentation | [Docs style](.claude/rules/docs-style.md) |
 | Cross-compiling outside BitBake | [Cross-compilation](.claude/rules/cross-compilation.md) |
 | Architecture and board wiring | [ADR index](docs/adr/README.md), [Board catalogue](.claude/references/board-catalogue.md) |
-| Layer compatibility | [Layer checks](docs/dev/layer-compatibility.md) |
+| Layer compatibility | [Layer checks](docs/dev/workflow/layer-compatibility.md) |
 | Source patches, recipe updates and workspace recovery | [Devtool workflow](.claude/skills/devtool-workflow/SKILL.md) |
 | Kernel configuration and runtime hardening assessment | [Kernel hardening assessment](.claude/skills/kernel-hardening-assessment/SKILL.md) |
-| Vulnerability triage, SBOM, SELinux and platform security | [Security index](docs/security/README.md), [Vulnerability handling](docs/security/VULN-HANDLING.md) |
-| OTA and rollback | [OTA updates](docs/dev/ota-updates.md), [Rollback tests](docs/dev/ota-rollback-test-plan.md) |
+| Vulnerability triage, SBOM, SELinux and platform security | [Security index](docs/security/README.md), [Vulnerability handling](docs/security/vuln-handling.md) |
+| OTA and rollback | [OTA updates](docs/dev/ota/README.md), [Rollback tests](docs/dev/ota/rollback-test-plan.md) |
 | Boot chain, netboot and eMMC | [Boot chain](docs/dev/bootchain/README.md), [Netboot](docs/dev/netboot/README.md), [eMMC](docs/dev/emmc/README.md) |
-| Flashing and kernel debugging | [Flashing media](docs/dev/flashing-media.md), [JTAG](docs/dev/jtag-kernel-debugging.md) |
-| On-target containers | [Podman](docs/dev/podman.md), [Quadlet](docs/dev/quadlet.md) |
+| Flashing and kernel debugging | [Flashing media](docs/dev/bench/flashing-media.md), [JTAG](docs/dev/jtag/README.md) |
+| On-target containers | [Podman and Quadlet](docs/dev/containers/README.md) |
 | DRP-AI | [DRP-AI index](docs/drp-ai/README.md) |
