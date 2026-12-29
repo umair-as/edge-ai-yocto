@@ -5,7 +5,7 @@ that an update installs, but that a **bad** update, an interrupted install, or
 a power loss leaves the board on a known-good slot.
 
 This backs the availability control 8.a, "A/B rootfs with rollback", of
-[`security-baseline.md`](../security/security-baseline.md). The success path (install → boot new slot →
+[`security-baseline.md`](../../security/security-baseline.md). The success path (install → boot new slot →
 mark-good) is exercised by every OTA smoke test; this plan covers the paths a
 smoke test never triggers.
 
@@ -245,14 +245,14 @@ the out-of-tree modules (`vspm`/`mmngr`/`drpai`/`mmngrbuf`/`u_dma_buf`). The
 modules' version string matched (vermagic passed) but they were built against a
 different kernel than the shared `/boot` FIT → symbol-resolution corruption. This
 is the rootfs-only-bundle + shared-`/boot` coupling documented in
-[`ota-updates.md`](ota-updates.md#kernel-and-root-hash-coupling); the rollback
+[OTA updates](README.md#kernel-and-root-hash-coupling); the rollback
 correctly protected the device. `pstore: writing error (-28)` (ENOSPC) is why the
 crash never persisted to journal/pstore.
 
 ## References
 
-- [`ota-updates.md`](ota-updates.md) — the OTA + rollback reference this plan backs.
-- [`docs/security/security-baseline.md`](../security/security-baseline.md) — 8.a availability control this validates.
+- [OTA updates](README.md) — the OTA + rollback reference this plan backs.
+- [`docs/security/security-baseline.md`](../../security/security-baseline.md) — 8.a availability control this validates.
 - `docs/adr/0005-image-class-ota-backend.md` — `virtual-ota-confirm-boot` (health-gated mark-good) deferral.
 - `docs/security/uboot-hardening.md` — U-Boot env layout, bootcount variables.
 - `meta-edge-bsp/recipes-bsp/u-boot/files/rauc-uboot-env.defaults.in` — the slot-selection state machine.

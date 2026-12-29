@@ -183,15 +183,30 @@ class Plan:
         baseline = (
             REPO / SHARED_KERNEL / "files" / "khc" / f"{self.board}-prod.baseline.json"
         )
-        if baseline.is_file():
+        if not baseline.is_file():
+            self.note(f"no KHC baseline for {self.board}: KSPP gate not planned")
+        elif refuses_prod(self.board):
+            self.note(
+                f"{self.board} has no boot anchor: its prod tier does not parse "
+                "(ADR-0016), KSPP gate not planned"
+            )
+        else:
             self.khc = True
             self.evidence.setdefault("kernel-hardening-check", path)
-        else:
-            self.note(f"no KHC baseline for {self.board}: KSPP gate not planned")
 
     def note(self, text):
         if text not in self.notes:
             self.notes.append(text)
+
+
+def refuses_prod(board):
+    """edge-image.bbclass stops the prod tier of a board without a boot anchor."""
+    include = REPO / "meta-edge-bsp/conf/machine/include"
+    inc = include / f"edge-board-{board_machine(board)}.inc"
+    text = inc.read_text() if inc.is_file() else ""
+    unanchored = re.search(r'^EDGE_BOOT_ANCHOR\s*[?]*=\s*"none"', text, re.M)
+    accepted = re.search(r'^EDGE_ALLOW_UNANCHORED_VERITY\s*[?]*=\s*"1"', text, re.M)
+    return bool(unanchored and not accepted)
 
 
 def collection_of(path):

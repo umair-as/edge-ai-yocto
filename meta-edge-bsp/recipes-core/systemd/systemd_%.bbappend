@@ -20,3 +20,6 @@ PACKAGECONFIG:append = " repart"
 # default MaxUse/KeepFree limits are relative to that filesystem. Without it
 # the kernel core_pattern discards every dump; prod keeps that.
 PACKAGECONFIG:append:dev = " coredump"
+
+# The OSC 3008 shell hook spawns sed at every interactive prompt.
+PACKAGECONFIG:remove = "osc-context"

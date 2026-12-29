@@ -3,11 +3,14 @@
 How the edge distro ships updates: two rootfs slots, atomic RAUC install to the
 inactive one, and automatic bootloader rollback if the new slot fails to boot.
 
-This is the single reference for the update + rollback story. The failure-mode
+This guide covers RZ/V2L and Raspberry Pi 5. Arduino VENTUNO Q uses
+[systemd-boot and per-slot UKIs](../emmc/ventuno-q.md#updates).
+
+The failure-mode
 test campaign that validates it lives in
-[`ota-rollback-test-plan.md`](ota-rollback-test-plan.md); the architectural
-decisions are in [`adr/0005-image-class-ota-backend.md`](../adr/0005-image-class-ota-backend.md)
-and [`adr/0006-emmc-gpt-boot-target.md`](../adr/0006-emmc-gpt-boot-target.md).
+[`rollback-test-plan.md`](rollback-test-plan.md); the architectural
+decisions are in [`adr/0005-image-class-ota-backend.md`](../../adr/0005-image-class-ota-backend.md)
+and [`adr/0006-emmc-gpt-boot-target.md`](../../adr/0006-emmc-gpt-boot-target.md).
 
 ## Layout
 
@@ -78,7 +81,7 @@ fails to *boot*, not on a workload that fails *after* boot.
 
 ## Hardware validation
 
-| Board | Install + slot switch | Failure → rollback matrix ([test plan](ota-rollback-test-plan.md)) |
+| Board | Install + slot switch | Failure → rollback matrix ([test plan](rollback-test-plan.md)) |
 |---|---|---|
 | `rzv2l` | validated 2026-07 | T1, T2, T3, T6, T7, T8 PASS (2026-07) |
 | `raspberrypi5` | validated 2026-09-15 | not run on this board |
@@ -258,20 +261,21 @@ bundle it is ever offered can be `crypt` immediately.
 1. **Transition release — encryption-ready image, bundle pinned to the
    format the device already accepts.**
 
-   ```
-   EDGE_RAUC_BUNDLE_FORMAT = "verity"
-   ```
+   For a dev image, use the transition flag for one bundle build.
 
    ```bash
-   make dev
-   make bundle
+   make bundle BOARD=rzv2l IMAGE=dev RAUC_TRANSITION=1
    ```
+
+   Replace `rzv2l` with the target board. The flag sets only
+   `EDGE_RAUC_BUNDLE_FORMAT = "verity"`. Protect the bundle like a private
+   key because its unencrypted payload contains the dev recipient key.
 
    The image now carries `/etc/ota/bundle-decrypt.key` and a
    `bundle-formats=verity crypt` allowlist; the bundle is still verity, so
    the fielded device accepts it. Install it over the normal OTA path.
 
-2. **Once the device is on that image, drop the override.** Bundles become
+2. **Once the device is on that image, omit `RAUC_TRANSITION=1`.** Bundles become
    `crypt`; the device already holds the key and already accepts the format.
 
    ```bash
@@ -347,18 +351,18 @@ unencrypted.
 - The recipient private key sits in the rootfs, protected by file permissions
   and the read-only dm-verity mapping. Binding it to the device (PKCS#11 via
   OP-TEE or TPM2) is the L5 work described in
-  [ADR-0003](../adr/0003-block-layer-integrity-confidentiality.md).
+  [ADR-0003](../../adr/0003-block-layer-integrity-confidentiality.md).
 - Adaptive updates (`EDGE_RAUC_ADAPTIVE`) have not been exercised against a
   crypt bundle.
 
 The recipient-key lifecycle, including rotation, rollback-slot compatibility,
 and the production per-device direction, is recorded in
-[ADR-0009](../adr/0009-rauc-encrypted-bundle-key-lifecycle.md).
+[ADR-0009](../../adr/0009-rauc-encrypted-bundle-key-lifecycle.md).
 
 ## References
 
-- [`ota-rollback-test-plan.md`](ota-rollback-test-plan.md) — failure-injection tests + results.
-- [`adr/0005-image-class-ota-backend.md`](../adr/0005-image-class-ota-backend.md) — backend abstraction, deferred confirm-boot.
-- [`adr/0006-emmc-gpt-boot-target.md`](../adr/0006-emmc-gpt-boot-target.md) — boot layout, env location.
-- [`security/uboot-hardening.md`](../security/uboot-hardening.md) — U-Boot env + bootcount variables.
+- [`rollback-test-plan.md`](rollback-test-plan.md) — failure-injection tests + results.
+- [`adr/0005-image-class-ota-backend.md`](../../adr/0005-image-class-ota-backend.md) — backend abstraction, deferred confirm-boot.
+- [`adr/0006-emmc-gpt-boot-target.md`](../../adr/0006-emmc-gpt-boot-target.md) — boot layout, env location.
+- [`security/uboot-hardening.md`](../../security/uboot-hardening.md) — U-Boot env + bootcount variables.
 - `meta-edge-bsp/recipes-ota/rauc/files/system.conf`, `.../rauc-uboot-env.defaults.in` — the wiring.

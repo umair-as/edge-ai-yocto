@@ -36,6 +36,7 @@ for _name in (
     "BPF",
     "OPTEE_EXAMPLES",
     "BOOTLOADER_UPDATE",
+    "RAUC_TRANSITION",
 ):
     os.environ.pop(_name, None)
 
@@ -236,7 +237,7 @@ class BoardsAndKas(unittest.TestCase):
                 self.assertEqual(uncovered(p), [path])
 
     def test_docs_and_scripts_need_no_bitbake_and_are_not_unmapped(self):
-        p = plan(["docs/dev/ci.md", "README.md", "scripts/dev/serial-console-tee.py"])
+        p = plan(["docs/dev/workflow/ci.md", "README.md", "scripts/dev/serial-console-tee.py"])
         self.assertEqual(names(p), [])
         self.assertEqual(p.unmapped, [])
 
@@ -287,9 +288,16 @@ class BoardsAndKas(unittest.TestCase):
 
 class SecondReview(unittest.TestCase):
     def test_no_khc_without_a_board_baseline(self):
+        with mock.patch.object(pf, "SHARED_KERNEL", "no/such/dir/"):
+            p = pf.Plan(board="rzv2l", stack="")
+            p.want_khc("x")
+        self.assertFalse(p.khc)
+        self.assertTrue(any("no KHC baseline" in n for n in p.notes))
+
+    def test_no_khc_for_a_board_whose_prod_tier_does_not_parse(self):
         p = plan([KERNEL + "edge-kernel-policy.inc"], "ventuno-q")
         self.assertEqual(names(p), ["kernel-configure"])
-        self.assertTrue(any("no KHC baseline" in n for n in p.notes))
+        self.assertTrue(any("no boot anchor" in n for n in p.notes))
 
     def test_undecidable_compatible_machine_is_noted_and_excludable(self):
         path = "meta-edge-bsp/recipes-bsp/trusted-firmware-a/x"
