@@ -1,0 +1,107 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 10:00:00 +0100
+Subject: [PATCH] rzv2l: configure SDHI0 for the detected module card
+
+SW1-2 routes either microSD or eMMC to SDHI0. The signed Linux DTB
+defaults to eMMC. Select the vendor SD pins, voltage regulator and
+UHS modes when MMC0 reports an SD card. Keep the eMMC tree intact
+when the module routes eMMC to the same controller.
+
+Use the latched eSD mode if MMC0 has not been initialized. QSPI
+alone cannot identify the card behind the mux.
+
+Upstream-Status: Inappropriate [board-specific SDHI0 routing]
+---
+diff --git a/board/renesas/rzv2l-dev/rzv2l-dev.c b/board/renesas/rzv2l-dev/rzv2l-dev.c
+--- a/board/renesas/rzv2l-dev/rzv2l-dev.c
++++ b/board/renesas/rzv2l-dev/rzv2l-dev.c
+@@ -271,6 +271,56 @@
+ 	"/soc/mmc@11c00000", "vqmmc-supply", "<&/regulator-vccq-sdhi0>",
+ };
+ 
++/* QSPI selects the boot ROM source independently of the SDHI0 mux. */
++static bool sdhi0_is_sd(u32 mode)
++{
++	struct mmc *mmc = find_mmc_device(0);
++
++	if (mmc && mmc->has_init)
++		return IS_SD(mmc);
++
++	return mode == ESD_MODE;
++}
++
++static int sdhi0_setup_sd(void *fdt)
++{
++	int sd = fdt_path_offset(fdt, "/soc/mmc@11c00000");
++	int pins = fdt_path_offset(fdt, "/soc/pinctrl@11030000/sd0");
++	int uhs = fdt_path_offset(fdt, "/soc/pinctrl@11030000/sd0_uhs");
++	int vq = fdt_path_offset(fdt, "/regulator-vccq-sdhi0");
++	u32 normal, fast, supply;
++
++	/* Keep the vendor fixup for older trees without the SD pin states. */
++	if (sd < 0 || pins < 0 || uhs < 0 || vq < 0)
++		goto legacy;
++
++	normal = fdt_get_phandle(fdt, pins);
++	fast = fdt_get_phandle(fdt, uhs);
++	supply = fdt_get_phandle(fdt, vq);
++	if (!normal || !fast || !supply)
++		goto legacy;
++
++	/* Both vendor configurations use the same fixed 3.3 V vmmc. */
++	fdt_delprop(fdt, sd, "non-removable");
++	fdt_delprop(fdt, sd, "mmc-hs200-1_8v");
++	fdt_delprop(fdt, sd, "fixed-emmc-driver-type");
++	if (fdt_setprop_u32(fdt, sd, "pinctrl-0", normal) ||
++	    fdt_setprop_u32(fdt, sd, "pinctrl-1", fast) ||
++	    fdt_setprop_u32(fdt, sd, "vqmmc-supply", supply) ||
++	    fdt_setprop_u32(fdt, sd, "bus-width", 4) ||
++	    fdt_setprop_empty(fdt, sd, "sd-uhs-sdr50") ||
++	    fdt_setprop_empty(fdt, sd, "sd-uhs-sdr104")) {
++		printf("Failed to configure SDHI0 for microSD\n");
++		return 0;
++	}
++
++	return 1;
++
++legacy:
++	return update_fdt(fdt, (const char **)rzv2l_dt_esd_mode,
++			  ARRAY_SIZE(rzv2l_dt_esd_mode));
++}
++
+ static const char *edge_boot_source(u32 md_boot)
+ {
+ 	switch (md_boot) {
+@@ -291,8 +341,6 @@
+ 
+ int ft_verify_fdt(void *fdt)
+ {
+-	const char **fdt_dt = NULL;
+-	int size = 0;
+ 	u32 boot_mode = readl(SYS_LSI_MODE);
+ 	const char *src = edge_boot_source(boot_mode &
+ 					   SYS_LSI_MODE_STAT_MD_BOOT_MASK);
+@@ -305,18 +353,10 @@
+ 	else
+ 		printf("[EDGE] UBOOT boot-source=%s\n", src);
+ 
+-	switch (boot_mode & SYS_LSI_MODE_STAT_MD_BOOT_MASK) {
+-	case ESD_MODE:
+-	{
+-		fdt_dt = (const char **)rzv2l_dt_esd_mode;
+-		size = ARRAY_SIZE(rzv2l_dt_esd_mode);
+-		break;
+-	}
+-	default:
+-		return 1;
+-	}
+-
+-	return update_fdt(fdt, fdt_dt, size);
++	if (sdhi0_is_sd(boot_mode & SYS_LSI_MODE_STAT_MD_BOOT_MASK))
++		return sdhi0_setup_sd(fdt);
++
++	return 1;
+ };
+ 
+ #if defined(CONFIG_MULTI_DTB_FIT)

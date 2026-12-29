@@ -60,6 +60,9 @@ EDGE_SLOT_A_DEVICE ?= "/dev/mmcblk0p2"
 EDGE_SLOT_B_DEVICE ?= "/dev/mmcblk0p3"
 EDGE_DATA_DEVICE   ?= "/dev/mmcblk0p4"
 
+# SDHI0 UHS tuning can finish after dm-init tries to open the slot.
+EDGE_VERITY_WAIT_FOR_SLOT = "1"
+
 # --- Raw U-Boot environment area ----------------------------------------
 # Must match CONFIG_ENV_OFFSET / CONFIG_ENV_OFFSET_REDUND / CONFIG_ENV_SIZE
 # in the Renesas U-Boot (patch 0002); the bbappend asserts the resolved

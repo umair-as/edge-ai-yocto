@@ -19,6 +19,7 @@ SRC_URI:append = " \
     file://patches/0007-arm-lib-bootm-fix-unsafe-wdt_overflow-append-to-bootargs.patch \
     file://patches/0008-smarc-rzv2l-drop-legacy-CONFIG_BOOTCOMMAND-define.patch \
     file://patches/0009-rzv2l-export-boot-source-in-chosen.patch \
+    file://patches/0010-rzv2l-select-sdhi0-pins-for-microsd.patch \
 "
 
 # CVE backports for compiled-in code newer than the 2024.07 Renesas fork.

@@ -42,6 +42,7 @@ SRC_URI:append:smarc-rzv2l = " \
     file://patches/0005-arm64-dts-rzg2l-smarc-som-add-ramoops-reserved-memory.patch \
     file://patches/0006-arm64-dts-rzv2l-smarc-add-drpai-udmabuf-reserved-memory.patch \
     file://patches/0007-arm64-export-dcache-poc-ops-for-drpai-module.patch \
+    file://patches/0008-dm-init-wait-for-registered-block-device.patch \
 "
 # Asserted with the platform symbols: boot SDHI, Ethernet, watchdog, clock
 # and pin control, and the display pipeline display-rzv2l.cfg forces
