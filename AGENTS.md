@@ -36,15 +36,13 @@ target and flag catalogue.
 
 Pass build settings as Make arguments. For example, `make dev JTAG=1 BPF=1`
 composes capability fragments, and `LAYOUT=emmc` selects the eMMC layout.
-The build directory records its selected layout. The board composes its own
-accelerator. See the [build system guide](docs/dev/workflow/build-system.md).
+The build directory records its selected layout. See the
+[build system guide](docs/dev/workflow/build-system.md).
 
 ## KAS composition
 
-`kas/base.yml` holds the distro and common layer pins.
-`kas/machines/<board>.yml` selects the board, BSP and accelerator.
-`kas/local.yml`, when present, supplies host settings such as shared
-`DL_DIR` and `SSTATE_DIR`. Build output lives in `build/<BOARD>/`. Kas
+The [build system guide](docs/dev/workflow/build-system.md#composition)
+explains the kas files. Build output lives in `build/<BOARD>/`. Kas
 manages upstream checkouts under `.kas/`. Carry layer changes in tracked
 metadata or the appropriate pin or patch mechanism.
 [Layer hosting](docs/adr/0002-layer-hosting.md)

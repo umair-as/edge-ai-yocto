@@ -1,3 +1,11 @@
+---
+paths:
+  - "**/CMakeLists.txt"
+  - "**/Cargo.toml"
+  - "**/.cargo/**"
+  - "**/go.mod"
+---
+
 # Cross-compilation — edge / aarch64
 
 Notes on the cross-compile target this repo produces and how to use
