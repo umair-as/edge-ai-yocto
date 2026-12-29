@@ -4,22 +4,18 @@
 
 ## Skills and rules
 
-Claude Code discovers project skills in `.claude/skills/`. Use the applicable
-repository rules in `.claude/rules/` when following a skill. Run `/pr-ready`
-on operator request.
+Use the applicable repository rules in `.claude/rules/` when following a
+skill. Run `/pr-ready` on operator request.
 
 ## Build hooks and review
 
 - Follow the [build launcher guide](docs/dev/workflow/agent-builds.md) for detached
   builds and completion waits. Attach a background Bash wait after each
-  launch or relaunch. On pickup, reattach to active runs. The wait-reminder
-  hook reports the relevant run path.
+  launch or relaunch. On pickup, reattach to active runs.
 - The Claude Bash pre-tool hook checks for an active BitBake or kas process
   before recognized build commands. Coordinate host ownership for other
   command paths as well.
-- Use the read-only `build-watcher` agent for failure diagnosis when the log
-  warrants it. Use the `yocto-rules-reviewer` before committing a recipe or
-  patch change.
+- Use the `yocto-rules-reviewer` before committing a recipe or patch change.
 
 ## Serial console MCP
 
