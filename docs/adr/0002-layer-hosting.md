@@ -18,7 +18,7 @@ repo root. They are managed exclusively by kas and live under
 The bitbake build dir is **not** in scope for this policy. It stays
 under the traditional `build/` at repo root (set via `KAS_BUILD_DIR`),
 one tree per board as `build/<BOARD>/` (see
-[build-system.md](../dev/build-system.md#build-directories)). Keeping it at
+[build-system.md](../dev/workflow/build-system.md#build-directories)). Keeping it at
 the conventional location costs nothing in this design (`build/` is one
 gitignored dir, not a per-layer denylist).
 
@@ -138,7 +138,7 @@ bit-for-bit reproducibility.
 - Build settings that bitbake reads at startup (`EDGE_PROFILE`,
   `BUNDLE_IMAGE_NAME`, `EDGE_BUNDLE_SBOM_CVE`) reach it through the
   top-level `env:` block of `kas/base.yml`, which kas adds to
-  `BB_ENV_PASSTHROUGH_ADDITIONS`; [build-system.md](../dev/build-system.md)
+  `BB_ENV_PASSTHROUGH_ADDITIONS`; [build-system.md](../dev/workflow/build-system.md)
   describes how the Makefile sets them.
 
 ## Vendor layer series compatibility

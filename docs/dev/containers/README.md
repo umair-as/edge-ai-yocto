@@ -13,8 +13,7 @@ networking, storage survival across OTA, and the gotchas worth knowing.
 
 ## TL;DR
 
-Three things the stack earns us, given the SELinux/podman work this
-session:
+The stack provides:
 
 1. **One-command rootless workflow.** `ssh devel@<board>` → `podman
    pull` → `podman run`. No `sudo`, no Docker daemon, no nudges from
@@ -247,6 +246,59 @@ headless Raspberry Pi 5 composition) and the board's I/O groups from
 `meta-edge-distro/conf/distro/include/edge-users.inc`. That covers most of
 the bring-up surface without `sudo`.
 
+## Long-running services with Quadlet
+
+Quadlet turns a `.container` file into a systemd service, so a service needs
+no `podman run` and no hand-written unit. `NAME.container` becomes
+`NAME.service`.
+
+| Path | Runs as | Writable on an A/B image |
+|---|---|---|
+| `/etc/containers/systemd/` | root | No. Ship the file in a recipe |
+| `/etc/containers/systemd/users/<uid>/` | that user, rootless | No. Ship the file in a recipe |
+| `~/.config/containers/systemd/` | the logged-in user, rootless | Yes. Kept on `/data` |
+
+The accelerator services use the second form for the `edge-ctr` principal
+(uid 608). A rootless example for `devel`:
+
+```ini
+# ~/.config/containers/systemd/myapp.container
+[Container]
+Image=registry.example.com/myapp:latest
+PublishPort=8080:8080
+Volume=myapp.volume:/data
+Network=myapp.network
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+```
+
+`myapp.volume` holds a `[Volume]` section and `myapp.network` a `[Network]`
+section, for example with `Subnet=10.89.0.0/24`. Omit those two lines if the
+container needs neither.
+
+```sh
+systemctl --user daemon-reload             # generates myapp.service
+systemctl --user start myapp
+journalctl --user -u myapp -f
+```
+
+Generated units cannot be enabled with `systemctl enable`. The `[Install]`
+section does that when the unit is generated. A user service starts at boot
+only if lingering is on for that user.
+
+To see what was generated, or why nothing was:
+
+```sh
+systemctl --user cat myapp
+/usr/lib/systemd/user-generators/podman-user-generator --user --dryrun
+```
+
+After `podman pull` of a newer image, restart the service to use it.
+
 ## Known gotchas
 
 - **`su - devel` ≠ logind session.** Use `ssh devel@<board>` or
@@ -299,8 +351,6 @@ the runtime drifted — file an issue with the output.
 
 ## References
 
-- `docs/dev/quadlet.md` — systemd-native container deployment via
-  `.container` files; the right way to ship long-lived services
 - `meta-edge-bsp/recipes-core/packagegroups/packagegroup-edge-containers.bb`
   — the package set
 - `meta-edge-bsp/recipes-core/edge-containers-config/` — runtime overrides

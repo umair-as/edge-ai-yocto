@@ -1,213 +1,185 @@
 # Security baseline for edge AI
 
-The security controls of EDGE AI OS, starting with the part that makes it an
-edge AI platform: how models and inference payloads reach the device, how the
-accelerator is isolated, and what a compromised inference container can reach.
-The platform controls follow (boot, credentials, kernel, updates, logging), then
-the vulnerability-handling process.
-
-Each row states what is implemented and how to check it. This is an engineering
-baseline built from established embedded Linux practice (CIS Level 1 for the
-runtime, the KSPP kernel recommendations, signed A/B updates, SBOM and CVE
-scanning); it makes no claim of conformance to any regulation or standard.
-
-| Status | Meaning |
-|---|---|
-| ✅ **Implemented** | Active in the current image; verifiable on-board |
-| 🟡 **Infrastructure ready** | Code path + libraries in place; enforcement or wiring missing |
-| 📅 **Planned** | On the roadmap, not in the image |
-| ⏸ **Deferred** | Acknowledged scope; no current owner |
-
----
+This baseline describes the controls in EDGE AI OS and the limits of each
+claim. Check `/etc/buildinfo` for the board, tier and build ID before comparing
+an installed system with an image audit. The configurations below are
+engineering defaults. They do not establish compliance with a standard.
 
 ## Edge AI surface
 
 ### Model and payload delivery
 
-A device carries three things that change at different rates: the platform
-(bootloader, kernel, rootfs), the inference application, and the compiled model.
-Each needs its own integrity story, because they do not share a rollback domain
-([ADR-0010](../adr/0010-model-artifact-delivery.md)).
+RAUC signs platform updates. Operator-provisioned inference payloads live
+on persistent `/data` and survive A/B updates. A platform rollback can
+therefore leave a model paired with an incompatible runtime. Verify the
+model format and runtime version independently.
 
-| Control | Status | Implementation |
-|---|---|---|
-| Platform delivered as signed A/B updates | ✅ | RAUC bundles carry the dm-verity rootfs and the signed per-slot FITs; see §12. A model never travels in a platform bundle. |
-| Inference payload kept off the A/B rootfs | ✅ | The runner, runtime libraries and compiled model live under `/data/drpai` (RZ/V2L) or `/data/dxm1` (Raspberry Pi 5), survive slot swaps, and are bind-mounted **read-only** into the container. The Quadlet does not start when the payload is absent (`ConditionPathExists`). |
-| Payload integrity on the device | ⏸ | Payloads are placed on `/data` by the operator. Nothing on the device verifies them before the inference unit runs them. |
-| Model as a signed, content-addressed artifact | 🟡 | ModelPack-compatible OCI artifact, deterministic construction and an independent inspector in `scripts/modelpack/` ([ADR-0010](../adr/0010-model-artifact-delivery.md), [model-delivery.md](../drp-ai/model-delivery.md)). Signature-before-extraction was hardware-verified on a prototype artifact: signed accepted; unsigned, wrong-key and corrupted refused. No device-side model store, activation or rollback exists. |
-| Model-signing key separate from platform keys | 🟡 | Decided in ADR-0010 §5, with no device-side consumer to enforce it: the model key is not the FIT, RAUC, OTA-mTLS or bundle-encryption key, so a compromised model key asserts nothing about firmware. |
-| Container base image authenticity | ⏸ | The inference Quadlets name `docker.io/library/debian:trixie-slim` with `Pull=missing`. The image ships no `policy.json` signature policy, so the base image is trusted on first pull. |
+The inference Quadlets check that required files exist and mount payloads
+read-only. A read-only mount prevents modification through that mount.
+It cannot verify who supplied the payload. The [ModelPack
+prototype](../drp-ai/model-delivery.md) demonstrates signature verification
+separately from these services. See [ADR-0010](../adr/0010-model-artifact-delivery.md)
+for the delivery and signing boundaries.
+
+The Quadlets use `docker.io/library/debian:trixie-slim` with `Pull=missing`.
+The tag is mutable. A platform SBOM alone cannot establish the identity or
+vulnerability status of the pulled container, model or external libraries.
 
 ### Accelerator isolation
 
-| Control | Status | Implementation |
-|---|---|---|
-| Dedicated inference principal | ✅ | `edge-ctr` (static uid/gid 608, `nologin`, home `/data/edge-ctr` mode 0700) runs the inference Quadlet under rootless Podman with linger, so it starts at boot without a login session. Recipe: `edge-ctr-user`. |
-| User-namespace confinement | ✅ | Container uid 0 maps to `edge-ctr`; the rest of the container maps to the subordinate range 200000–265535, disjoint from `devel` (100000–165535). Ranges are written at image seal (`edge-users.inc`). |
-| Device access by group, not root | ✅ | Accelerator nodes are `0660`: `/dev/drpai0` and `/dev/udmabuf0` group `render` (RZ/V2L, `edge-drpai-udev`), `/dev/dxrt*` group `dxrt` (Raspberry Pi 5, `edge-dxm1-runtime`). `GroupAdd=keep-groups` carries `edge-ctr`'s membership into the container; nothing else is passed through. |
-| No capability widening | ✅ | The Quadlets add no capabilities, no `--privileged`, and no device beyond the accelerator nodes. |
-| SELinux confinement | 🟡 | Containers run as `container_t`. Hardware-validated with zero AVC denials on RZ/V2L, but the image boots SELinux **permissive**, so `container_t` denials are logged, not enforced. |
-| Accelerator daemon (DX-M1) | ✅ | `dxrtd` runs as the `dxrt` user, not root, with `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome` and `PrivateTmp`; its socket directory `/run/dxrt` is `0750`. |
+The dedicated `edge-ctr` principal runs rootless Podman with a persistent
+home under `/data/edge-ctr`. Container UID 0 maps to this unprivileged user.
+The subordinate ranges for `edge-ctr` and `devel` are disjoint.
+`GroupAdd=keep-groups` retains supplementary groups for device access.
+SELinux MCS runs permissive by default. Denials are logged without blocking
+the operation.
 
 ### What a compromised inference container can reach
 
-Assumes code execution inside the inference container, for example through a
-malicious model that exploits the runner. The reach is that of `edge-ctr` inside
-its user namespace, with SELinux permissive.
-
-| Surface | RZ/V2L (DRP-AI) | Raspberry Pi 5 (DX-M1) |
+| Quadlet | Device and host access | Isolation limits |
 |---|---|---|
-| Accelerator | `/dev/drpai0` and the zero-copy input buffer `/dev/udmabuf0` (a CMA region). Can submit arbitrary work to the accelerator. | `/dev/dxrt0`, plus the `dxrtd` control socket at `/run/dxrt/ipc.sock`. Can submit arbitrary work through the daemon. |
-| Filesystem | Its payload `/data/drpai`, read-only. No other host path is mounted. | Its payload `/data/dxm1`, read-only, and `/run/dxrt`. No other host path is mounted. |
-| Processes | Its own PID namespace. | **The host PID namespace** (`--pid=host`, required by libdxrt's daemon liveness check): every host process and its command line is visible. Signalling or tracing processes of other users is blocked (separate uid, no capabilities in the host user namespace, `ptrace_scope=1`). |
-| Network | Rootless default (pasta): outbound connections from the device's address. No inbound port is published. | Same. |
-| Persistent state | Writes only inside its own container storage under `/data/edge-ctr`. Cannot modify the payload or the rootfs (dm-verity, read-only). | Same. |
-| Escalation path | A kernel or driver bug reachable through the accelerator ioctl surface; the driver is out-of-tree vendor code. | Same, plus any `dxrtd` bug reachable over its socket (the daemon is unprivileged). |
-
-Narrowing that reach is roadmap work: SELinux enforcing, `Network=none` for an
-offline runner, a signature policy for the base image, and a verified model store.
-
----
+| [RZ/V2L DRP-AI](../../meta-edge-bsp/recipes-support/drpai-tvm-quadlet/files/drpai-inference.container) | `/dev/drpai0`, `/dev/udmabuf0`, read-only `/data/drpai` | Exposes the accelerator and buffer driver interfaces. Uses the default rootless network. |
+| [Pi 5 DX-M1](../../meta-edge-bsp/dynamic-layers/meta-deepx-m1/recipes-support/edge-dxm1-quadlet/files/dxm1-inference.container) | `/dev/dxrt0`, the daemon socket under `/run/dxrt`, read-only `/data/dxm1` | Shares the host PID namespace for daemon liveness checks. Host process information can be visible. Uses the default rootless network. |
+| [VENTUNO Q Hexagon](../../meta-edge-bsp/dynamic-layers/qcom/recipes-support/edge-qnn-htp-quadlet/files/qnn-htp-inference.container) | `/dev/fastrpc-cdsp`, `/dev/dma_heap/system`, read-only host `/usr`, Qualcomm data and `/data/qnn-htp`, writable output directory | Unmasks `/sys/firmware`. Uses `Network=none`, drops all capabilities and sets `NoNewPrivileges=true`. |
 
 ## Platform controls
 
 ### 1. Minimum attack surface and hardening
 
-| Control | Status | Implementation |
-|---|---|---|
-| 1.a — Minimum attack surface (no unnecessary services) | ✅ | Base image is minimal (Weston only where `EDGE_ENABLE_DISPLAY=1`; the Raspberry Pi 5 composition is headless); dev image opt-in via packagegroups. `tools-debug` and the profiling tools only in `edge-image-dev`. No demo / sample daemons. U-Boot surface reduction via `EDGE_UBOOT_FEATURES` — see [uboot-hardening.md](uboot-hardening.md). |
-| 1.b — Hardened build flags | ✅ | `security_flags.bbclass` auto-inherited. `SECURITY_CFLAGS` = `-fstack-protector-strong -O2 -D_FORTIFY_SOURCE=2 -Wformat -Wformat-security -Werror=format-security`. Userspace built PIE. U-Boot stack canary off — `CONFIG_STACKPROTECTOR` awaits a proof build (see uboot-hardening.md "Explicit deferrals"). |
-| 1.c — Kernel hardening | ✅ | `security-hardening.cfg` plus hardening arguments embedded in the signed slot DTBs. LSM stack includes lockdown, yama, landlock, SELinux, and BPF (BPF last, or it shadows SELinux's procattr hooks); `lockdown=integrity` is on the prod command line, not yet tested on a board. The prod `.config` is gated against a KSPP baseline in every prod kernel build (`do_edge_khc_gate`, `edge-kernel-policy.inc`); snapshot and baseline in [kernel-config/](kernel-config/README.md). |
-| 1.d — Sysctl baseline | ✅ | `edge-sysctl-hardening` — CIS L1. |
-| 1.e — Read-only rootfs | ✅ | All A/B images use a read-only dm-verity mapping; persistent writes live under `/data`. |
-| 1.f — Host firewall | ✅ | `edge-firewall` on every image: inbound default drop, SSH accepted. LLMNR and mDNS are off in `systemd-resolved`. Container ports published on the host are forwarded and not filtered. |
+| Control | Implementation and verification |
+|---|---|
+| 1.a — Service selection | Check the selected image manifest and running services. Development tooling and accelerator support vary by tier and machine. See [U-Boot hardening](uboot-hardening.md) for the bootloader surface. |
+| 1.b — Build flags | Check `SECURITY_CFLAGS` on the individual recipe. The distro inherits OE-Core security flags. Vendor binaries require separate review. |
+| 1.c — Kernel | [Shared policy](../../meta-edge-bsp/recipes-kernel/linux/edge-kernel-policy.inc) checks mandatory symbols after configuration. The KSPP gate runs when `EDGE_KERNEL_DEV_FRAGMENTS` differs from `1`. Explicitly enabling debug fragments on prod bypasses that gate. [Production baselines](kernel-config/README.md) cover all three boards. For VENTUNO Q this is configuration evidence only, since its prod image is refused. |
+| 1.d — Sysctl baseline | `edge-sysctl-hardening` supplies the defaults. Check effective values with `sysctl`, including `kernel.yama.ptrace_scope` and `kernel.unprivileged_bpf_disabled`. |
+| 1.e — Rootfs | A/B images mount the active dm-verity root read-only. Check `findmnt /` and the active mapping. |
+| 1.f — Firewall | Inspect `nft list ruleset`. The host input policy drops unsolicited traffic by default and permits SSH. Forwarded container ports need separate review. The firewall is skipped on NFS root. |
+
+Check `/sys/kernel/security/lockdown` for the active mode. Hardware samples
+on prod RZ/V2L build `20261227175815` and Pi 5 build `20261227182130` both
+reported `none [integrity] confidentiality`.
 
 ### 2. Known vulnerabilities at release
 
-| Control | Status | Implementation |
-|---|---|---|
-| 2.a — SBOM | ✅ | SPDX 3.0.1 always-on via `INHERIT += "create-spdx"` and `IMAGE_CLASSES:append = " sbom-cve-check"` in `edge-floor.inc`. |
-| 2.b — CVE scanning at build | ✅ | `sbom-cve-check-update-{nvd,cvelist}-native` pulled into every build. SRCREVs pinned (no AUTOREV drift). |
-| 2.c — Fail-on-critical-CVE policy | 🟡 | Sketched in `kas/sbom-cve.yml` as an `IMAGE_POSTPROCESS_COMMAND` hook; not wired, it needs an SBOM-walk script. |
-| 2.d — Vulnerability handling process | 🟡 | [`VULN-HANDLING.md`](VULN-HANDLING.md) + [ADR-0013](../adr/0013-vulnerability-handling-cadence-and-release-gate.md): reachability triage, fix-vs-mitigate, verification, release gate, OTA delivery via RAUC. No response-time commitment by design; report intake not covered (see [Vulnerability handling process](#vulnerability-handling-process)). |
+Every image produces SPDX and Yocto CVE reports using pinned advisory
+inputs. [Vulnerability management](vuln-mgmt-architecture.md) covers
+`make cve`, optional rootfs scanning and archived rescans. The release
+decision requires [evidence review](vuln-handling.md). A successful build
+alone says nothing about the absence of critical findings.
 
 ### 3. Credentials and authentication
 
-| Control | Status | Implementation |
-|---|---|---|
-| 3.a — No committed credentials | ✅ | `EDGE_DEFAULT_PASSWORD_HASH` lives in operator-private `kas/local.yml`. Build fails if unset. |
-| 3.b — Two-account separation | ✅ | `root` (serial only) + `devel` (SSH-reachable, in wheel). Password hash from operator, for the serial console and sudo. |
-| 3.c — SSH login policy | ✅ | `AllowUsers devel`, `PermitRootLogin no`, modern Ciphers/Kex/MACs, `MaxAuthTries 3`, `PasswordAuthentication no`, keys read only from `/etc/ssh/authorized_keys.d` on the verity root. |
-| 3.d — Sudo via wheel, password required | ✅ | `edge-sudoers` ships `%wheel ALL=(ALL:ALL) ALL` (no NOPASSWD) on base and prod; `edge-image-dev` adds the NOPASSWD override. Prod adds `edge-sudoers-power`: reboot and power-off without the password. |
-| 3.e — Pubkey baked at build | ✅ | `scripts/ssh-key-init.sh` generates the pair; `EDGE_DEVEL_SSH_PUBKEY_FILE` names the public half. Build fails without it. |
-| 3.f — Password-quality enforcement | ✅ | `libpwquality` (PAM) in `packagegroup-edge-security` — strength checks on password set/change. |
-| 3.g — Per-device unique credentials | 📅 | First-boot provisioning service that mints a per-device hash from `/etc/machine-id`, writes it to `/etc/passwd` and prints it to serial. Needs thorough recovery testing. |
+- [Account configuration](../../meta-edge-distro/conf/distro/include/edge-users.inc)
+  installs the **same operator-supplied password verifier** for `root` and
+  `devel`. The build validates the hash format. Reusing the image shares
+  this credential across devices. A readable image permits offline password
+  guessing. There is no per-device password provisioning in this path.
+- SSH permits `devel` with a public key installed on the verity root.
+  Root login and password authentication over SSH are disabled. Passwords
+  remain relevant to physical console recovery and sudo.
+- Dev permits passwordless sudo. Base and prod require a password for
+  ordinary wheel access. Prod also allows passwordless reboot and power-off.
+
+**Image audit.** Inspect the exact filesystem that will ship. Compare the
+two shadow entries without printing hashes, inspect the authorized keys
+and check the SSH drop-in. Verify runtime policy separately with `sshd -T`.
+Check for OTA keys as described in §5. A password verifier and a private
+decryption key expose different risks even when both are intentional.
 
 ### 4. Data at rest
 
-| Control | Status | Implementation |
-|---|---|---|
-| 4.a — dm-verity rootfs (immutable) | ✅ | RAUC raw-writes `ext4.verity`; the signed slot FIT supplies the root hash and early `dm-mod.create`, mounting `/dev/dm-0` read-only. On-target flash, boot, deliberate corruption detection, and OTA replacement/rollback validation are complete. |
-| 4.b — `/data` LUKS encryption | 🟡 | `cryptsetup` (LUKS + `veritysetup`) userspace ships in `packagegroup-edge-security`, unwired. Needs a sealed key: the Raspberry Pi 5 TPM2 (systemd `tpm2` support ships), an external TPM2 module on the other boards, or a PBKDF-derived key from a per-device secret. |
-| 4.c — Key material protection | ⏸ | TPM-sealed LUKS key. Same blocker as 4.b. |
+dm-verity checks rootfs integrity against the boot-supplied hash. Its
+authenticity depends on the boot path in §6. The persistent `/data` volume
+is outside that mapping. The presence of cryptsetup or TPM2 tooling does
+not encrypt that volume or seal its keys.
 
 ### 5. Data in transit
 
-| Control | Status | Implementation |
-|---|---|---|
-| 5.a — TLS client trust store | ✅ | `ca-certificates` (Mozilla bundle) in `packagegroup-edge-security`. |
-| 5.b — Modern SSH ciphers | ✅ | post-quantum key exchange only (mlkem768x25519, sntrup761x25519), ML-DSA-44/Ed25519 host and login keys, chacha20-poly1305 and aes-gcm (`edge-sshd-hardening` → `sshd_config.d/99-edge-hardening.conf`). |
-| 5.c — TLS for OTA bundles | ✅ | The `bundle-formats` allowlist (`verity crypt` by default; see 5.d) enforces integrity, plus mTLS transport: the `[streaming]` block in `system.conf` binds a client cert/key and CA, and the transfer runs as the unprivileged `ota` user. Hardware-validated on RZ/V2L — a 253 MB bundle streamed over HTTPS with client-certificate auth and installed to the inactive slot. Requires a per-device identity in `/etc/ota` (`EDGE_OTA_CERT_DIR`); not shipped by default. |
-| 5.d — OTA bundle payload confidentiality | 🟡 | RAUC `crypt` bundles (AES-256 payload, manifest CMS-enveloped to recipient certs) wired behind `EDGE_ENABLE_RAUC_BUNDLE_ENCRYPTION`, **on by default since 2026-09-04**. Kernel side verified present (`CONFIG_DM_CRYPT` and the AES/CBC deps are `=y` in the built config); recipient key generation, image provisioning and `bundle-formats` switching are wired and **hardware-validated** — a transition release then a crypt release both installed over ordinary OTA on RZ/V2L, booted, and passed the verity/smoke-test suite on both slots. 🟡, not ✅: the dev flow uses one shared fleet key with no revocation path. Off on prod, where `ota-certs` refuses to install any private key; prod bundles are signed, not encrypted. See [ota-updates.md](../dev/ota-updates.md). |
+SSH uses hybrid key exchange and authenticated encryption. Check
+[the SSH policy](../../meta-edge-bsp/recipes-security/edge-sshd-hardening/files/sshd_hardening.conf)
+against the effective server settings. RAUC can stream over mutually
+authenticated HTTPS when supplied with a device identity and trusted CA.
+Local bundle installs still require signature verification.
+
+| Default profile | Bundle and key handling |
+|---|---|
+| Dev | `crypt` uses a shared file-based recipient key at `/etc/ota/bundle-decrypt.key`. Anyone with a copy can decrypt bundles for that recipient. Protect the image and any unencrypted transition bundle as key material. |
+| Prod | Signed `verity` bundles have readable payloads. [The OTA credential recipe](../../meta-edge-bsp/recipes-ota/ota-certs/ota-certs_1.0.bb) rejects files containing a private-key marker in its installed `/etc/ota` tree. Audit the entire assembled image separately. |
+
+Also check `/etc/ota/device.key` when provisioning an mTLS client from
+`EDGE_OTA_CERT_DIR`. This client key authenticates a device to the update
+server. It serves a different purpose from the bundle recipient key.
+
+Static checks on RZ/V2L and Pi 5 prod builds identified in §1 found no
+`/etc/ota/bundle-decrypt.key`. VENTUNO Q dev build `20261227144739` contained
+that file. Within each image the two accounts used the same password verifier.
+These checks describe the named images before deployment.
 
 ### 6. Integrity protection
 
-| Control | Status | Implementation |
-|---|---|---|
-| 6.a — Signed boot chain | 🟡 | U-Boot verifies FIT configurations and RAUC verifies bundles on both boards, but nothing below U-Boot is hardware-authenticated: on RZ/V2L TF-A has `TRUSTED_BOARD_BOOT=0` (BL2 through BL33 unauthenticated); on the Raspberry Pi 5 the firmware loads U-Boot unauthenticated. |
-| 6.b — Signed FIT image | ✅ | `sha256,rsa4096:edge-fit-dev` covers the kernel and slot DTB, including the root hash. Interactive U-Boot commands can still bypass the managed boot macro. |
-| 6.c — dm-verity at runtime | ✅ | See 4.a; the mapped root was validated on target through flash, boot, deliberate corruption detection, and OTA replacement/rollback. |
-| 6.d — Module signing | ✅ | `MODULE_SIG=y`, `MODULE_SIG_ALL=y`, and `MODULE_SIG_FORCE=y` on every kernel provider; on RZ/V2L the hand-installed Renesas modules use the shared signing include. |
-| 6.e — IMA appraisal | 🟡 | Kernel `CONFIG_IMA=y`, `IMA_LSM_RULES=y`. No `ima_appraise=enforce` cmdline and no signed policy. |
+| Board | Trust boundary |
+|---|---|
+| RZ/V2L | U-Boot verifies signed FIT configurations containing the kernel, slot DTB and root hash. TF-A trusted board boot is disabled. |
+| Raspberry Pi 5 | U-Boot verifies the signed FIT. Firmware loads U-Boot without authenticating it. |
+| VENTUNO Q | UEFI and systemd-boot select a per-slot UKI. Secure Boot is off. dm-verity detects corruption, but an attacker who replaces the UKI can replace the root hash. |
+
+The [image class](../../meta-edge-distro/classes/edge-image.bbclass)
+rejects a prod image with an unanchored root hash unless explicitly allowed.
+That exception cannot supply a missing kernel hardening baseline.
+The shared kernel policy requires signed modules. Module signing does
+not authenticate the bootloader or enforce userspace IMA appraisal.
 
 ### 7. Data minimisation
 
-| Control | Status | Implementation |
-|---|---|---|
-| 7 — Process only what the declared function needs | ✅ | No telemetry. No phone-home. RAUC OTA is operator-triggered, not background-polled. |
+OTA is operator-triggered. Review application telemetry separately, including
+any network-enabled container.
 
 ### 8. Availability and resilience
 
-| Control | Status | Implementation |
-|---|---|---|
-| 8.a — A/B rootfs with rollback | ✅ | RAUC `rootfs.0` + `rootfs.1` + boot-attempts counter in U-Boot env. |
-| 8.b — Watchdog | ✅ | systemd runtime watchdog policy (`edge-watchdog`, `packagegroup-edge-base`) on every board; on RZ/V2L `watchdog@12800800` is started in U-Boot and kept by the kernel. |
-| 8.c — Bounded log usage | ✅ | journald `SystemMaxUse=200M`, `SystemMaxFileSize=50M`. |
+**8.a — A/B rollback.** RZ/V2L and Pi 5 use U-Boot boot-attempt counters.
+VENTUNO Q uses systemd-boot entry counting. A successful slot switch
+does not exercise automatic recovery. See the [rollback test
+plan](../dev/ota/rollback-test-plan.md).
+
+Check the selected watchdog device and timeout on the running board.
+Persistent journald storage has configured size limits.
 
 ### 9. Denial-of-service resistance
 
-| Control | Status | Implementation |
-|---|---|---|
-| 9.a — SYN cookies | ✅ | `net.ipv4.tcp_syncookies=1`. |
-| 9.b — sshd rate limiting | ✅ | `MaxAuthTries 3`, `LoginGraceTime 30`, `MaxStartups 10:30:60`. |
-| 9.c — journald rate limiting | ✅ | 1000 messages / 30s. |
-| 9.d — fail2ban / brute-force lockout | 📅 | `meta-security` provides `fail2ban`; it is not in `packagegroup-edge-security`. |
+Review `net.ipv4.tcp_syncookies`, SSH connection limits and journald rate
+limits on the target. These controls limit specific resources. They provide
+no guarantee against exhaustion of the network link.
 
 ### 10. Limiting the impact of a compromise
 
-| Control | Status | Implementation |
-|---|---|---|
-| 10.a — Audit trail | ✅ | `edge-audit` — CIS L1 rules, immutable (`-e 2`). |
-| 10.b — Tamper-evident logs | 🟡 | Integrity at rest is the journald structural hash chain, validated by `journalctl --verify`. FSS (`Seal=yes`) was upstream-deprecated in systemd 257 and is a no-op on wrynose (systemd 259); the alternative is a sealed remote aggregator. |
-| 10.c — Privilege separation | ✅ | `root` not SSH-reachable; `devel` sudo with password on base and prod. |
-| 10.d — Mandatory access control | 🟡 | SELinux MCS — `DISTRO_FEATURES += selinux`, `refpolicy-mcs` + `selinux-autorelabel`, `CONFIG_DEFAULT_SECURITY_SELINUX=y`, in the `CONFIG_LSM` stack; AppArmor explicitly off. Permissive baseline; `enforcing=1` validated on-board via controlled reboot, without a full AVC-clean policy set. |
-| 10.e — Rootless-container isolation | ✅ | See [Accelerator isolation](#accelerator-isolation). HW-validated on both boards; zero AVC denials on RZ/V2L. |
+Check loaded audit rules with `auditctl -l`, SELinux mode with `getenforce`
+and [accelerator access](#accelerator-isolation) against the deployed
+Quadlet. Local `journalctl --verify` checks journal consistency. It cannot
+prove that a privileged attacker preserved the full log history.
 
 ### 11. Security-relevant records
 
-| Control | Status | Implementation |
-|---|---|---|
-| 11.a — System events logged | ✅ | journald persistent + auditd. |
-| 11.b — Build provenance | ✅ | `EDGE_BUILD_ID` (the build's wall-clock `DATETIME`; `SOURCE_DATE_EPOCH` is pinned for reproducibility) in `/etc/buildinfo` (`edge-rootfs.bbclass`) on every image, and in the RAUC bundle manifest's `build` field (`RAUC_BUNDLE_BUILD`, `edge-bundle-common.inc`). |
-| 11.c — Boot provenance | ✅ | On RZ/V2L the BL2 and U-Boot banners carry the boot marker (`EDGE_BOOT_VERSION` / `EDGE_BOOT_PROFILE` / `EDGE_BOOT_MACHINE`, TF-A and U-Boot bbappends); the Raspberry Pi 5 U-Boot carries no marker. `/etc/buildinfo` records the per-build id on every board. |
+Record the build ID, booted slot, kernel release and bundle manifest with
+the audit evidence. The build timestamp identifies a build. Use artifact
+digests to verify byte identity.
 
 ### 12. Secure updates
 
-| Control | Status | Implementation |
-|---|---|---|
-| 12.a — Signed OTA bundles | ✅ | RAUC bundle signed by its own signer certificate (`rauc-signer`), verified on the device against the RAUC CA (`/etc/rauc/ca.cert.pem`); separate from the FIT signing key. |
-| 12.b — Atomic install + rollback | ✅ | A/B slot architecture. |
-| 12.c — Update transport authenticity | ✅ | Two independent layers: the bundle signature is verified against the device keyring regardless of transport, and the transport itself is mutually authenticated — the device presents a client certificate and validates the server against its own CA. Both exercised in the same hardware-validated streaming install; signature verification happens over the stream, before any slot is written. |
-| 12.d — Update without user interruption | ✅ | RAUC install while running; reboot to flip slot. |
+RAUC verifies the bundle against the configured CA, independently of
+transport. A running system installs to the inactive slot and reboots to
+select it. Verify the new slot, root hash and boot status before reusing
+the previous slot. See [OTA updates](../dev/ota/README.md).
 
 ### 13. Erasing data and settings
 
-| Control | Status | Implementation |
-|---|---|---|
-| 13.a — Factory reset path | 📅 | No documented procedure. Needs an `edge-factory-reset` recipe + serial-console invocation. |
-
----
+An A/B update preserves `/data`. Decommissioning must explicitly cover
+persistent payloads, container storage, credentials and both slots.
 
 ## Vulnerability handling process
 
-Operational processes rather than image controls.
-
-| Process | Status | Notes |
-|---|---|---|
-| Coordinated disclosure | 📅 | Needs `docs/security/SECURITY.md`, an intake address, and GitHub Security Advisories enabled. |
-| Response times | 📅 | None by design for this reference implementation ([ADR-0013](../adr/0013-vulnerability-handling-cadence-and-release-gate.md)); response times are measured, not committed. A product built on the platform sets its own. |
-| SBOM-driven patch path | 🟡 | SBOMs at every build; monitor and release loops with controlled report comparisons ([`VULN-HANDLING.md`](VULN-HANDLING.md) §6, §8). No CI gate diffs SBOMs across releases. |
-| Security updates over a declared lifetime | 📅 | No support lifetime is declared. The kernel horizon is per board (ADR-0011): CIP SLTS on RZ/V2L implies ≥10y; the Raspberry Pi 5 follows the kernel.org longterm lifetime of its 6.18 line, years rather than a decade. |
-
----
-
-## Workflow for adding controls
-
-When implementing a planned or deferred item:
-
-1. Move the row from 📅 / ⏸ → 🟡 (when infrastructure lands) → ✅ (when verifiable on-board).
-2. Add the verification command to `docs/security/README.md` § "How to verify on-board".
-3. If the control crosses tier boundaries (base vs dev vs prod), note the per-tier delta.
-4. Cross-link the recipe / configuration file path so a reviewer can grep-jump.
-
-When **removing** a control (e.g. trimming auditd rules for performance), drop the row to ⏸ with a one-sentence justification — never just delete.
+[ADR-0013](../adr/0013-vulnerability-handling-cadence-and-release-gate.md)
+defines the review cadence and release gate. Retain the release SBOM,
+advisory revisions, scanner identity and dispositions. Rescan against
+fresh feeds and review exploitation signals independently. The reference
+platform makes no response-time or support-lifetime commitment. A deploying
+organization owns report intake, disclosure and its support policy.

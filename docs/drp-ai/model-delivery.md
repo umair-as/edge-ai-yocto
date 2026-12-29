@@ -1,10 +1,8 @@
 # Model delivery — a signed-artifact prototype
 
 **Status: prototype.** This documents a working, hardware-verified *transport* for
-delivering a signed model to an EDGE AI OS device. For the architecture and the
-concepts behind it — what each step protects against, and how the failure paths are
-meant to behave — start with the [model update guide](model-ota-guide.md). It is **not** a completed model
-update system — there is no model store, no activation, no rollback and no
+delivering a signed model to an EDGE AI OS device, and the architecture behind it.
+It is **not** a completed model update system — there is no model store, no activation, no rollback and no
 automation. What is claimed here is exactly what was measured; the open work is
 listed at the end.
 
@@ -25,6 +23,8 @@ that what landed is what was intended.
 
 A model needs its own update channel, with its own integrity guarantee.
 
+<img src="diagrams/model-update-channels.svg" alt="Three update channels converging at one inference runtime: firmware via RAUC A/B bundles and rootless container execution exist today and are drawn solid; independent application delivery via an OCI container image and model delivery via a ModelPack artifact are target architecture and are drawn dashed. Today the application, its runtime and the model arrive together as one hand-placed tree." width="100%">
+
 ## Current state
 
 Models live under `/data/drpai`, placed by hand. The inference unit is guarded by a
@@ -35,7 +35,38 @@ model came from an authorised source.
 Persistence is already correct — `/data` survives A/B slot switches — so the
 placement is durable. It is the *delivery* that is missing.
 
+## Concepts
+
+| Term | Meaning |
+|---|---|
+| **OCI artifact** | Any content stored in a container registry. A container image is one kind, a model package is another |
+| **ModelPack** | A convention for packaging a model as an OCI artifact with typed layers |
+| **Manifest** | A JSON document listing the artifact's config and layers by digest |
+| **Digest** | `sha256:<hex>` of the content. The manifest digest is the model's identity |
+| **Tag** | A movable name such as `v2` that points to a digest |
+| **Detached signature** | A signature over the digest, stored beside the artifact so the digest stays stable |
+
+**A ModelPack is not a container.** It has no root filesystem and no
+entrypoint, so `podman run` on it is meaningless. A registry can still store,
+mirror, sign and address it by digest. The application that loads the model is
+a separate container.
+
+**Digest and signature checks answer different questions.**
+
+| | Digest | Signature |
+|---|---|---|
+| Question | Did the bytes arrive intact? | Did a trusted key approve them? |
+| Detects | Corruption, truncation | Substitution, an unapproved build |
+| Needs | The expected digest | A trusted public key and a policy |
+
+Both are needed, and both come before unpacking. The registry is outside the
+trust root because the device checks everything it serves. A production
+registry still needs TLS, authentication and access control to protect
+proprietary models and to stop unauthorised publishing.
+
 ## Target architecture
+
+<img src="diagrams/model-delivery-pipeline.svg" alt="Model delivery pipeline: on the producer, train and export, compile for the accelerator, pack deterministically and sign; the artifact travels through an OCI registry addressed by manifest digest; on the device, signature and digest verification are proven on hardware, while safe extraction, the model store holding the active and previous digests, compatibility checking, atomic activation and rollback are drawn as planned. Rollback is a second reference switch back to the previous digest already held in the store." width="100%">
 
 - **Model as a signed OCI artifact.** Package the compiled model as a
   [ModelPack](https://github.com/modelpack/model-spec) artifact — an
@@ -51,6 +82,32 @@ placement is durable. It is the *delivery* that is missing.
   the previous digest is retained so reverting is a reference update too. Note
   that RAUC slot rollback covers the OS, not `/data` — model rollback is a separate
   mechanism.
+
+### Store layout and failure behaviour
+
+```
+models/
+  blobs/sha256/<digest>/     unpacked models, addressed by content
+  refs/<name>                which digest is active
+  staging/                   partial downloads, never visible to a consumer
+```
+
+The previously working model keeps running in every failure case:
+
+| Situation | Intended behaviour |
+|---|---|
+| Interrupted fetch | Partial content stays in staging and is never activated |
+| Corrupt, unsigned or wrongly signed artifact | Refused before extraction, with a distinct error for each cause |
+| Wrong accelerator or decoder | Refused at activation instead of failing at run time |
+| Model fails to load | The previous digest stays active |
+| Power loss during an update | The device starts with the old model or the new one, never a mixture |
+| No model present | The application reports it and does not crash-loop |
+| First boot offline | Inference waits for connectivity, unless the image ships a default model |
+
+A valid signature shows who approved an archive, not that it is harmless. The
+device-side extractor must refuse path traversal, absolute paths, links out of
+the tree, device nodes, setuid bits and duplicate entries, and must limit
+output size and entry count.
 
 ## What has been verified
 
@@ -297,12 +354,10 @@ It is not a model update implementation. Still to be decided or built:
 
 ## See also
 
-- [Model updates over the air — a guide](model-ota-guide.md) — the architecture and
-  concepts, for readers new to OCI artifacts and model delivery
 - [DRP-AI on EDGE AI OS](README.md) — platform overview and status
 - [Compiling models](compiling-models.md) — producing a DRP-AI artifact
 - [Benchmarking models](benchmarking-models.md) — measuring one on hardware
-- [OTA updates](../dev/ota-updates.md) — the firmware update channel this one is
+- [OTA updates](../dev/ota/README.md) — the firmware update channel this one is
   deliberately separate from
 - [ADR-0010](../adr/0010-model-artifact-delivery.md) — the settled artifact format,
   schema contract and delivery trust boundary

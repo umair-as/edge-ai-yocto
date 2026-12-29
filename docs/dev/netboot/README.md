@@ -14,7 +14,7 @@ about 30 seconds per cycle against a few minutes of SD-card handling.
 | Board (`BOARD=`) | Netboot | Page |
 |---|---|---|
 | `rzv2l` | supported | [rzv2l.md](rzv2l.md) — U-Boot env, NICs, JTAG labs |
-| `raspberrypi5` | not available: U-Boot is built with networking off (`edge-rpi5-net-off.cfg`); iterate with `make dev` plus a RAUC bundle ([ota-updates.md](../ota-updates.md)) | — |
+| `raspberrypi5` | not available: U-Boot is built with networking off (`edge-rpi5-net-off.cfg`); iterate with `make dev` plus a RAUC bundle ([OTA updates](../ota/README.md)) | — |
 
 ## Security posture (the contract)
 

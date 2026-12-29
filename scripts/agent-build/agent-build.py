@@ -19,7 +19,7 @@ directory, source commit and tree id, parent run), source.patch (a dirty
 tree's difference from HEAD), started.json (start time, free disk space),
 result.json (make's exit code, failure kind, log summary, artifact hashes),
 stop-request.json (who stopped it and why) and terminal.log. Launcher
-timestamps are UTC. See docs/dev/agent-builds.md.
+timestamps are UTC. See docs/dev/workflow/agent-builds.md.
 
 status prints the run's state as JSON, with BitBake task progress and phase
 (running or shutting-down) while it runs. wait blocks until the run ends or

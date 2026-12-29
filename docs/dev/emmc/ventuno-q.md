@@ -94,17 +94,29 @@ state.
 
 ## Updates
 
+Set `board` to the target hostname on the build host.
+
 ```bash
-make bundle BOARD=ventuno-q
+make bundle BOARD=ventuno-q IMAGE=dev
+bundle=build/ventuno-q/tmp/deploy/images/ventuno-q/edge-image-dev-bundle.raucb
+rsync -t --chmod=F600 "$bundle" devel@"$board":/home/devel/
+sha256sum "$bundle"
 ```
 
-The bundle carries the rootfs and both slot UKIs. Copy it to the board's `/data`
-and install it:
+On the board, compare the checksum with the host and verify the signed
+bundle targets `edge-ai-ventuno-q` and the intended build.
 
+```bash
+bundle=/home/devel/edge-image-dev-bundle.raucb
+sha256sum "$bundle"
+sudo rauc info "$bundle"
+rauc status
 ```
-rauc install /data/<bundle>.raucb
-reboot
-```
+
+After verification, run `sudo rauc install "$bundle"`. Check that installation
+succeeded and `rauc status` selects the other slot before running
+`sudo systemctl reboot`. Confirm the new slot is booted and good before
+updating the remaining slot. The bundle carries the rootfs and both slot UKIs.
 
 RAUC marks the inactive slot bad, writes its rootfs, and the bundle hook places
 that slot's UKI on the ESP under the slot's entry name. RAUC then activates the
@@ -168,4 +180,5 @@ other unit partitions) has not been run on this board.
   without a host-side conversion.
 - Programming the STM32H5 co-processor from the image (the vendor uses
   `arduino-cli`).
-- A prod tier: a trust anchor for the UKIs and a KSPP kernel-config baseline.
+- A prod tier: a trust anchor for the UKIs, and kprobes and function tracing off
+  in the prod kernel.

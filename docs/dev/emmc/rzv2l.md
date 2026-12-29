@@ -109,7 +109,7 @@ When the eMMC's own bootchain is not usable, a QSPI-booted U-Boot exports the eM
 user area the same way: SW11 `OFF, OFF, OFF, ON`, SW1-2 OFF, stop autoboot, then
 `ums 0 mmc 0` and the host steps of Option A. Before `ums`, keep the host desktop from
 auto-mounting the exported partitions with the udev rule in
-[flashing-media.md](../flashing-media.md) (`UDISKS_IGNORE=1` for the gadget's USB ID
+[flashing-media.md](../bench/flashing-media.md) (`UDISKS_IGNORE=1` for the gadget's USB ID
 `0000:0000`); `ums` has no read-only mode. `mmc partconf 0` on the same
 console shows which boot partition is selected.
 

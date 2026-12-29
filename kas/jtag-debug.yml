@@ -11,7 +11,7 @@
 # and makes
 # edge-image-dev pre-place the watchdog-off + sysctl-relax drop-ins so the image
 # boots debug-safe. Low OTA cost: the debug DWARF stays in the build-tree vmlinux
-# and is stripped from the shipped image. See docs/dev/jtag-kernel-debugging.md.
+# and is stripped from the shipped image. See docs/dev/jtag/README.md.
 header:
   version: 19
 

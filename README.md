@@ -53,6 +53,10 @@ sudo bmaptool copy \
   /dev/sdX
 ```
 
+[Choose the flashing method for your board](docs/dev/bench/flashing-media.md).
+For Arduino VENTUNO Q, follow the [EDL installation guide](docs/dev/emmc/ventuno-q.md#prerequisites).
+A full install overwrites `/data`.
+
 `make` sets up the kas environment automatically — no manual shell sourcing needed.
 Use `make shell` for an interactive kas shell; `make help` lists all targets and
 capability flags (`SBOM_TUNE=1`, `JTAG=1`, …).
@@ -62,6 +66,7 @@ capability flags (`SBOM_TUNE=1`, `JTAG=1`, …).
 ## Where to go next
 
 - **[AGENTS.md](AGENTS.md)** — build commands, kas composition, layer conventions, and contributing rules
+- **[docs/dev/README.md](docs/dev/README.md)** — build, flashing, OTA, boot chain, container and debugging guides
 - **[docs/security/README.md](docs/security/README.md)** — security posture overview and on-board verification commands
 - **[docs/drp-ai/README.md](docs/drp-ai/README.md)** — DRP-AI integration overview and model-compile guide
 - **[docs/dxm1/README.md](docs/dxm1/README.md)** — DX-M1 integration overview and proof

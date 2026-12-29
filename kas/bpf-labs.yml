@@ -10,7 +10,7 @@
 # selects (CONFIG_DEBUG_INFO_BTF over un-reduced DWARF4 + pahole-native)
 # and pulls packagegroup-edge-bpf (bpftool) into edge-image-dev. Size-heavy:
 # per-module BTF ships in /lib/modules and grows the OTA bundle, so this is
-# kept off the default build. See docs/dev/jtag-kernel-debugging.md.
+# kept off the default build. See docs/dev/jtag/README.md.
 header:
   version: 19
 

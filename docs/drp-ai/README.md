@@ -43,7 +43,7 @@ together.
 
 - **Driver** — the DRP-AI chardev (`/dev/drpai0`), forward-ported to linux-cip 6.12.
   Source: **[umair-as/rzv2l-drpai-driver](https://github.com/umair-as/rzv2l-drpai-driver)**,
-  fetched by `kernel-module-drpai`. *How the port was done → [port-notes.md](port-notes.md).*
+  fetched by `kernel-module-drpai`. *How the port was done → [integration notes](integration-notes.md#driver-port-to-linux-cip-612).*
 - **Runtime + app** — `drpai-tvm-runtime` (Renesas' Apache-2.0 MERA/TVM libraries)
   executes compiled models; `drpai-tvm-app` is the sample classifier, built as a
   bitbake recipe so its ABI matches the rootfs. *Packaging details →
@@ -117,14 +117,11 @@ the container-native, least-privilege, OTA-aware delivery is the durable part.**
   host-side container flow (ONNX → DRP-AI artifact).
 - **Measure any model on the NPU** → [benchmarking-models.md](benchmarking-models.md) —
   the `drpai-runner` benchmark, latency + NPU-vs-CPU split.
-- **Understand model updates** → [model-ota-guide.md](model-ota-guide.md) — the
-  architecture of model delivery, for readers new to OCI artifacts and ModelPack;
-  the settled decisions are in [ADR-0010](../adr/0010-model-artifact-delivery.md).
-- **Deliver a model to the device** → [model-delivery.md](model-delivery.md) — a
-  signed-artifact prototype: what is verified on hardware today, and what a real
+- **Deliver a model to the device** → [model-delivery.md](model-delivery.md) — the
+  concepts, the target architecture and a signed-artifact prototype: what is verified on hardware today, and what a real
   model update system still needs.
-- **Go deeper** → [port-notes.md](port-notes.md) (driver port) ·
-  [integration-notes.md](integration-notes.md) (runtime, buffers, lifecycle) ·
+- **Go deeper** → [integration-notes.md](integration-notes.md) (runtime, buffers, lifecycle,
+  driver port) · [vsp-isu-enablement.md](vsp-isu-enablement.md) (hardware video convert and scale) ·
   [ADRs](../adr/).
 
 ## Status & roadmap

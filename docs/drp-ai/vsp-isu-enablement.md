@@ -13,7 +13,7 @@ On this platform it failed at runtime with `vspm: Invalid channel
 use_ch=0xffffffff`: the plugin loaded and the pipeline reached PLAYING, but
 the VSP manager never handed out a hardware channel.
 
-The cause was upstream omission, not a bug in our stack. On RZ/V2L the VSP
+The cause was upstream omission, not a bug in this stack. On RZ/V2L the VSP
 mem-to-mem work is done by the **ISU (Image Scaling Unit)**, driven by the
 out-of-tree `vspm-isu` platform driver (`compatible = "renesas,isum"`). The
 RZ/V2L SoC device tree does **not** declare an ISU node, even though the
@@ -111,7 +111,7 @@ the alignment; anything automating this path runs it before streaming.
   kernel version string, so the matching `/lib/modules/<version>/` must be
   deployed alongside the FIT. A full image or RAUC OTA bundles both; a
   FIT-only deploy leaves every out-of-tree module (VSP and DRP-AI alike)
-  unloadable. See the BSP workflow contract, Deploy phase.
+  unloadable.
 - **It is FOSS.** `vspmfilter` is GPL-2.0 and the VSP/MMNGR stack is part of
   the vendor BSP; none of this depends on the proprietary graphics/codec
   layers.

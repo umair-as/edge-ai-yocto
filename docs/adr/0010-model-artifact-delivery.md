@@ -236,10 +236,8 @@ ADR must not be read as having decided them.
   channel is deliberately separate from
 - [ADR-0009](0009-rauc-encrypted-bundle-key-lifecycle.md) — RAUC crypt-bundle
   recipient keys, which are unrelated to model signing
-- [Model delivery](../drp-ai/model-delivery.md) — the measured evidence and the
-  implemented contract
-- [Model updates over the air](../drp-ai/model-ota-guide.md) — the architecture
-  this record narrows to what is settled
+- [Model delivery](../drp-ai/model-delivery.md) — the architecture, the measured
+  evidence and the implemented contract
 - [ModelPack model specification](https://github.com/modelpack/model-spec) —
   `docs/spec.md` at commit `936ccad421f83d3f23126ce78fc913dac21c85f1`
 - [OCI image specification](https://github.com/opencontainers/image-spec) —

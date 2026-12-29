@@ -24,7 +24,7 @@ make bundle BOARD=<board>     # same tree, so the bundle is eMMC too
 A bundle must be built for the target the board boots: an SD-target bundle carries
 the SD grow path, which fails on the GPT layout. The build directory remembers its
 layout, so a bundle cannot silently come out for the other target; switching a tree
-between layouts needs `LAYOUT_CHANGE=1` ([build system](../build-system.md#on-disk-layout)).
+between layouts needs `LAYOUT_CHANGE=1` ([build system](../workflow/build-system.md#on-disk-layout)).
 
 ## Layout
 

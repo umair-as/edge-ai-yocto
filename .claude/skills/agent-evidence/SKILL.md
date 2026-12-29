@@ -5,7 +5,7 @@ description: "Keep evidence and a durable handoff for multi-phase repo work, ses
 
 # Evidence and continuity
 
-Read `docs/dev/agent-workflow.md` for the shared format and helper commands.
+Read `docs/dev/workflow/agent-workflow.md` for the shared format and helper commands.
 This skill works for Codex and Claude Code; it grants no build or board access.
 
 For multi-phase work, keep an `agent-workflow/<task>` directory beneath the
