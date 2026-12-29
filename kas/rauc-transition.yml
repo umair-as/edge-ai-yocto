@@ -1,0 +1,8 @@
+# Capability fragment: signed verity bundle for a device that cannot accept crypt.
+# Keep the dev recipient key and both accepted formats for the next update.
+header:
+  version: 19
+
+local_conf_header:
+  rauc_transition: |
+    EDGE_RAUC_BUNDLE_FORMAT = "verity"

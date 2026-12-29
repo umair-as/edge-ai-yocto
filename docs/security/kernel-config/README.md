@@ -52,13 +52,31 @@ carries no architecture or version and no materialised defaults. The on-device
 run (`kernel-hardening-checker -a`, adding `/proc/cmdline` and sysctl) is the
 release-checklist counterpart of this directory.
 
+### VENTUNO Q
+
+The VENTUNO Q files are configuration evidence, not evidence of a prod image.
+Nothing in its boot chain verifies the UKI, so the image class refuses a prod
+image for this board, and the export stops at the same check
+([ADR-0016](../../adr/0016-ventuno-q-uefi-uki-boot-chain.md)). The snapshot was
+exported with `EDGE_ALLOW_UNANCHORED_VERITY = "1"` set for that one run through
+`bitbake -R`. No tracked file sets it.
+
+Its kernel also keeps `KPROBES` and `FUNCTION_TRACER`, which `meta-qcom`
+enables in `qcom.config`. The other boards' prod kernels have both off.
+
 ## What the baseline is and is not
 
 The baseline exempts an option by name. It records that the option fails and
 why, not the value it fails with, so a further weakening of an exempt option
 passes the gate; the snapshot diff shows such a change, and refreshing the
-snapshot clears it. Snapshot of 2026-10-05, checker 0.6.17.1: rzv2l 229
-checks, 49 accepted failures; raspberrypi5 229 checks, 53 accepted failures.
+snapshot clears it. Snapshots, checker 0.6.17.1, 229 checks each:
+
+| Board | Kernel | Snapshot | Accepted failures |
+|---|---|---|---|
+| `rzv2l` | 6.12.59-cip14 | 2026-12-28 | 49 |
+| `raspberrypi5` | 6.18.70 | 2026-12-28 | 52 |
+| `ventuno-q` | 6.18.63 | 2026-12-28 | 51 |
+
 The accepted-failure counts are the size of the exemption
 list, not a vulnerability count and not a certification: entries are
 recommendations that do not apply to this hardware, that conflict with required

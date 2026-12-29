@@ -5,7 +5,7 @@
 KAS ?= kas
 
 # Layer clones live in .kas/; KAS_REPO_REF_DIR is a git-alternates cache that
-# only speeds the fetch (absent = full clones). See docs/dev/build-system.md.
+# only speeds the fetch (absent = full clones). See docs/dev/workflow/build-system.md.
 KAS_REPO_REF_DIR ?= $(wildcard /mnt/yocto-nvme/layers-wrynose)
 KAS_WORK_DIR     ?= $(CURDIR)/.kas
 # A linked checkout must not update another checkout's layers.
@@ -28,7 +28,8 @@ export KAS_BUILD_DIR
 
 # Capability flags: FLAG=1 composes kas/<fragment>.yml; `make help` lists them.
 FLAGS := SBOM_TUNE:sbom-cve NETBOOT:dev-netboot JTAG:jtag-debug BPF:bpf-labs \
-         OPTEE_EXAMPLES:optee-examples BOOTLOADER_UPDATE:bootloader-update
+         OPTEE_EXAMPLES:optee-examples BOOTLOADER_UPDATE:bootloader-update \
+         RAUC_TRANSITION:rauc-transition
 flag_var  = $(word 1,$(subst :, ,$(1)))
 flag_yml  = kas/$(word 2,$(subst :, ,$(1))).yml
 # The TPM userspace is a board fact (kas/machines/raspberrypi5.yml composes
