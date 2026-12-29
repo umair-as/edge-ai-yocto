@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Umair Ahmed Shah <11776979+umair-as@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 10:42:00 +0100
+Subject: [PATCH] dm init: wait for the block device to be registered
+
+On RZ/V2L, SDHI0 can still be scanning partitions when dm-init
+processes dm-mod.waitfor. For disks with reserved minors, a lookup
+by name can return a device number before the partition exists.
+Opening the verity data device then fails with -ENXIO.
+
+Check the same block device registry used by bdev_file_open_by_dev()
+before leaving the wait loop. Drop the reference without opening the
+device. Leave boot paths without dm-mod.waitfor unchanged.
+
+Upstream-Status: Pending
+---
+diff --git a/drivers/md/dm-init.c b/drivers/md/dm-init.c
+--- a/drivers/md/dm-init.c
++++ b/drivers/md/dm-init.c
+@@ -265,6 +265,23 @@
+ 	return 0;
+ }
+ 
++static bool __init dm_device_ready(const char *name)
++{
++	struct block_device *bdev;
++	dev_t dev;
++
++	if (early_lookup_bdev(name, &dev))
++		return false;
++
++	/* A disk with reserved minors can resolve a partition before bdev_add(). */
++	bdev = blkdev_get_no_open(dev);
++	if (!bdev)
++		return false;
++
++	blkdev_put_no_open(bdev);
++	return true;
++}
++
+ /**
+  * dm_init_init - parse "dm-mod.create=" argument and configure drivers
+  */
+@@ -295,10 +312,8 @@
+ 
+ 	for (i = 0; i < ARRAY_SIZE(waitfor); i++) {
+ 		if (waitfor[i]) {
+-			dev_t dev;
+-
+ 			DMINFO("waiting for device %s ...", waitfor[i]);
+-			while (early_lookup_bdev(waitfor[i], &dev))
++			while (!dm_device_ready(waitfor[i]))
+ 				fsleep(5000);
+ 		}
+ 	}

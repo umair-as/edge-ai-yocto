@@ -102,10 +102,13 @@ python do_image_verity_fit() {
             data_blocks=params["VERITY_DATA_BLOCKS"],
             algorithm=params["VERITY_HASH_ALGORITHM"],
             root_hash=params["VERITY_ROOT_HASH"], salt=params["VERITY_SALT"])
+        # rootwait covers dm-0. Its backing partition must exist first.
+        wait = ("dm-mod.waitfor=%s " % device
+                if d.getVar("EDGE_VERITY_WAIT_FOR_SLOT") == "1" else "")
         bootargs = (
             'root=/dev/dm-0 rootfstype=ext4 ro rootwait rauc.slot=%s '
-            'dm-mod.create="%s" %s' %
-            (slot, table, d.getVar("EDGE_VERITY_KERNEL_ARGS")))
+            '%sdm-mod.create="%s" %s' %
+            (slot, wait, table, d.getVar("EDGE_VERITY_KERNEL_ARGS")))
         subprocess.run(["fdtput", "-p", "-t", "s", slot_dtb,
                         "/chosen", "bootargs", bootargs], check=True)
 
