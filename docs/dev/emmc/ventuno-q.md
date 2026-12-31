@@ -10,6 +10,24 @@ Hardware-validated 2026-11-11: install, first boot, signed bundle install and
 confirmation, automatic fallback from a failing update, and recovery after an
 update.
 
+Hardware-validated 2026-12-28 with kernel 6.18.63: full install and first boot
+on boot firmware 00150, then boot firmware 00154, signed bundle installs from A
+to B and from B to A, and the smoke and verity suites on both slots. The first
+reboot into an updated slot stalled once and needed a power cycle; the cause is
+unknown.
+
+## Boot firmware
+
+The image runs on QCS8300 boot firmware 00154 (`BOOT.MXF.1.0.c1-00622`), the
+version the `meta-qcom` pin carries. The serial console prints the version at
+power-on, in the `UEFI Ver` line. Neither `flash` nor a RAUC bundle writes the
+boot firmware.
+
+Boot firmware 00154 hangs at boot with a kernel that has the first version of
+the ICE runtime PM patches. Kernel release `qcom-6.18.y-20261213` (6.18.63) has
+the fix. Before flashing 00154, put a build with that kernel in both slots and
+boot it on 00150. On 00154, install no bundle with an earlier kernel.
+
 ## What goes where
 
 The factory GPT keeps partitions 1–70 and their contents; the slots are carved
@@ -142,6 +160,10 @@ again has a rootfs and UKI from the same build, whatever updates ran before.
 `/data` and `efiA`/`efiB` are not written. Slot A boots afterwards. RAUC's
 record of the last install in `/data/rauc` is kept and still describes that
 install until RAUC installs into the slot again.
+
+`ventunoq-flash.py` leaves the boot firmware as it is. On a unit with boot
+firmware 00154, use only a set whose kernel is 6.18.63 or later: an older build can hang at boot
+([Boot firmware](#boot-firmware)).
 
 The set can be older than the build the unit runs: `--allow-other-build` lets
 `flash` write a set that is not the current build's. Both slots then run that
